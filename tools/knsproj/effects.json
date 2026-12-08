@@ -442,6 +442,432 @@
       ]
     },
     {
+      "id": "aeCurves",
+      "category": "colorLight",
+      "pt": "Curvas (AE)",
+      "en": "Curves (AE)",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "rgbP1x",
+          "type": "number",
+          "default": 0.25,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "rgbP1y",
+          "type": "number",
+          "default": 0.25,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "rgbP2x",
+          "type": "number",
+          "default": 0.75,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "rgbP2y",
+          "type": "number",
+          "default": 0.75,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "rP1x",
+          "type": "number",
+          "default": 0.25,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "rP1y",
+          "type": "number",
+          "default": 0.25,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "rP2x",
+          "type": "number",
+          "default": 0.75,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "rP2y",
+          "type": "number",
+          "default": 0.75,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "gP1x",
+          "type": "number",
+          "default": 0.25,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "gP1y",
+          "type": "number",
+          "default": 0.25,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "gP2x",
+          "type": "number",
+          "default": 0.75,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "gP2y",
+          "type": "number",
+          "default": 0.75,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "bP1x",
+          "type": "number",
+          "default": 0.25,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "bP1y",
+          "type": "number",
+          "default": 0.25,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "bP2x",
+          "type": "number",
+          "default": 0.75,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "bP2y",
+          "type": "number",
+          "default": 0.75,
+          "min": 0,
+          "max": 1
+        }
+      ]
+    },
+    {
+      "id": "aeGlow",
+      "category": "colorLight",
+      "pt": "Brilho (AE)",
+      "en": "Glow (AE)",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "threshold",
+          "type": "number",
+          "default": 60,
+          "min": 0,
+          "max": 100
+        },
+        {
+          "name": "radius",
+          "type": "number",
+          "default": 10,
+          "min": 0,
+          "max": 1000
+        },
+        {
+          "name": "intensity",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 4
+        },
+        {
+          "name": "basedOn",
+          "type": "choice",
+          "default": "color",
+          "choices": ["alpha", "color"]
+        },
+        {
+          "name": "composite",
+          "type": "choice",
+          "default": "behind",
+          "choices": ["above", "behind", "none"]
+        },
+        {
+          "name": "operation",
+          "type": "choice",
+          "default": "add",
+          "choices": ["none", "normal", "add", "screen"]
+        },
+        {
+          "name": "dimensions",
+          "type": "choice",
+          "default": "both",
+          "choices": ["both", "horizontal", "vertical"]
+        }
+      ]
+    },
+    {
+      "id": "aeLumetri",
+      "category": "colorLight",
+      "pt": "Lumetri Color",
+      "en": "Lumetri Color",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "exposure",
+          "type": "number",
+          "default": 0,
+          "min": -5,
+          "max": 5
+        },
+        {
+          "name": "contrast",
+          "type": "number",
+          "default": 0,
+          "min": -100,
+          "max": 100
+        },
+        {
+          "name": "highlights",
+          "type": "number",
+          "default": 0,
+          "min": -100,
+          "max": 100
+        },
+        {
+          "name": "shadows",
+          "type": "number",
+          "default": 0,
+          "min": -100,
+          "max": 100
+        },
+        {
+          "name": "whites",
+          "type": "number",
+          "default": 0,
+          "min": -100,
+          "max": 100
+        },
+        {
+          "name": "blacks",
+          "type": "number",
+          "default": 0,
+          "min": -100,
+          "max": 100
+        },
+        {
+          "name": "temperature",
+          "type": "number",
+          "default": 0,
+          "min": -100,
+          "max": 100
+        },
+        {
+          "name": "tint",
+          "type": "number",
+          "default": 0,
+          "min": -100,
+          "max": 100
+        },
+        {
+          "name": "saturation",
+          "type": "number",
+          "default": 100,
+          "min": 0,
+          "max": 200
+        },
+        {
+          "name": "vibrance",
+          "type": "number",
+          "default": 0,
+          "min": -100,
+          "max": 100
+        },
+        {
+          "name": "vignetteAmount",
+          "type": "number",
+          "default": 0,
+          "min": -100,
+          "max": 100
+        },
+        {
+          "name": "vignetteMidpoint",
+          "type": "number",
+          "default": 50,
+          "min": 0,
+          "max": 100
+        },
+        {
+          "name": "vignetteRoundness",
+          "type": "number",
+          "default": 0,
+          "min": -100,
+          "max": 100
+        },
+        {
+          "name": "vignetteFeather",
+          "type": "number",
+          "default": 50,
+          "min": 0,
+          "max": 100
+        }
+      ]
+    },
+    {
+      "id": "aeBlackWhite",
+      "category": "colorLight",
+      "pt": "Preto e branco (AE)",
+      "en": "Black & White (AE)",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "reds",
+          "type": "number",
+          "default": 40,
+          "min": -200,
+          "max": 300
+        },
+        {
+          "name": "yellows",
+          "type": "number",
+          "default": 60,
+          "min": -200,
+          "max": 300
+        },
+        {
+          "name": "greens",
+          "type": "number",
+          "default": 40,
+          "min": -200,
+          "max": 300
+        },
+        {
+          "name": "cyans",
+          "type": "number",
+          "default": 60,
+          "min": -200,
+          "max": 300
+        },
+        {
+          "name": "blues",
+          "type": "number",
+          "default": 20,
+          "min": -200,
+          "max": 300
+        },
+        {
+          "name": "magentas",
+          "type": "number",
+          "default": 80,
+          "min": -200,
+          "max": 300
+        },
+        {
+          "name": "tintColor",
+          "type": "color",
+          "default": "#FFFFFF"
+        },
+        {
+          "name": "tintAmount",
+          "type": "number",
+          "default": 0,
+          "min": 0,
+          "max": 100
+        }
+      ]
+    },
+    {
+      "id": "aePhotoFilter",
+      "category": "colorLight",
+      "pt": "Filtro de foto (AE)",
+      "en": "Photo Filter (AE)",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "filterColor",
+          "type": "color",
+          "default": "#FF9E1A"
+        },
+        {
+          "name": "density",
+          "type": "number",
+          "default": 25,
+          "min": 0,
+          "max": 100
+        },
+        {
+          "name": "preserveLuminosity",
+          "type": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
+      "id": "bccGlint",
+      "category": "colorLight",
+      "pt": "Glint (BCC)",
+      "en": "Glint (BCC)",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "threshold",
+          "type": "number",
+          "default": 0.6,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "intensity",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 4
+        },
+        {
+          "name": "rayLength",
+          "type": "number",
+          "default": 60,
+          "min": 0,
+          "max": 200
+        },
+        {
+          "name": "rayCount",
+          "type": "integer",
+          "default": 4,
+          "min": 2,
+          "max": 8
+        },
+        {
+          "name": "angle",
+          "type": "number",
+          "default": 0,
+          "min": -3600,
+          "max": 3600
+        },
+        {
+          "name": "glintColor",
+          "type": "color",
+          "default": "#FFFFFF"
+        }
+      ]
+    },
+    {
       "id": "blur",
       "category": "blurSharpen",
       "pt": "Desfoque gaussiano",
@@ -569,6 +995,37 @@
           "name": "center",
           "type": "point",
           "default": [0, 0]
+        }
+      ]
+    },
+    {
+      "id": "aeSmartBlur",
+      "category": "blurSharpen",
+      "pt": "Desfoque inteligente (AE)",
+      "en": "Smart Blur (AE)",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "radius",
+          "type": "number",
+          "default": 8,
+          "min": 0,
+          "max": 50
+        },
+        {
+          "name": "threshold",
+          "type": "number",
+          "default": 0.1,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "mixAmount",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 1
         }
       ]
     },
@@ -924,6 +1381,115 @@
           "name": "center",
           "type": "point",
           "default": [0, 0]
+        }
+      ]
+    },
+    {
+      "id": "ccGlass",
+      "category": "distort",
+      "pt": "CC Glass",
+      "en": "CC Glass",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "property",
+          "type": "choice",
+          "default": "alpha",
+          "choices": ["red", "green", "blue", "alpha", "luminance", "lightness"]
+        },
+        {
+          "name": "softness",
+          "type": "number",
+          "default": 20,
+          "min": 0,
+          "max": 500
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "default": 25,
+          "min": -100,
+          "max": 100
+        },
+        {
+          "name": "displacement",
+          "type": "number",
+          "default": 100,
+          "min": -500,
+          "max": 500
+        },
+        {
+          "name": "lightIntensity",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 10
+        },
+        {
+          "name": "lightColor",
+          "type": "color",
+          "default": "#FFFFFF"
+        },
+        {
+          "name": "lightType",
+          "type": "choice",
+          "default": "distant",
+          "choices": ["distant", "point"]
+        },
+        {
+          "name": "lightHeight",
+          "type": "number",
+          "default": 65,
+          "min": -100,
+          "max": 100
+        },
+        {
+          "name": "lightPosition",
+          "type": "point",
+          "default": [0, 0]
+        },
+        {
+          "name": "lightDirection",
+          "type": "number",
+          "default": -45,
+          "min": -3600,
+          "max": 3600
+        },
+        {
+          "name": "ambient",
+          "type": "number",
+          "default": 0.5,
+          "min": 0,
+          "max": 2
+        },
+        {
+          "name": "diffuse",
+          "type": "number",
+          "default": 0.5,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "specular",
+          "type": "number",
+          "default": 0.5,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "roughness",
+          "type": "number",
+          "default": 0.025,
+          "min": 0.001,
+          "max": 0.5
+        },
+        {
+          "name": "metal",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 1
         }
       ]
     },
@@ -1554,6 +2120,134 @@
           "default": 0,
           "min": -10,
           "max": 10
+        }
+      ]
+    },
+    {
+      "id": "ccPlastic",
+      "category": "stylize",
+      "pt": "CC Plastic",
+      "en": "CC Plastic",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "property",
+          "type": "choice",
+          "default": "alpha",
+          "choices": ["red", "green", "blue", "alpha", "luminance", "lightness"]
+        },
+        {
+          "name": "softness",
+          "type": "number",
+          "default": 20,
+          "min": 0,
+          "max": 500
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "default": 25,
+          "min": -100,
+          "max": 100
+        },
+        {
+          "name": "cutMin",
+          "type": "number",
+          "default": 0,
+          "min": 0,
+          "max": 100
+        },
+        {
+          "name": "cutMax",
+          "type": "number",
+          "default": 100,
+          "min": 0,
+          "max": 100
+        },
+        {
+          "name": "lightIntensity",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 10
+        },
+        {
+          "name": "lightColor",
+          "type": "color",
+          "default": "#FFFFFF"
+        },
+        {
+          "name": "lightType",
+          "type": "choice",
+          "default": "distant",
+          "choices": ["distant", "point"]
+        },
+        {
+          "name": "lightHeight",
+          "type": "number",
+          "default": 65,
+          "min": -100,
+          "max": 100
+        },
+        {
+          "name": "lightPosition",
+          "type": "point",
+          "default": [0, 0]
+        },
+        {
+          "name": "lightDirection",
+          "type": "number",
+          "default": -45,
+          "min": -3600,
+          "max": 3600
+        },
+        {
+          "name": "ambientLightColor",
+          "type": "color",
+          "default": "#FFFFFF"
+        },
+        {
+          "name": "ambient",
+          "type": "number",
+          "default": 0.75,
+          "min": 0,
+          "max": 2
+        },
+        {
+          "name": "diffuse",
+          "type": "number",
+          "default": 0.25,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "dustAmount",
+          "type": "number",
+          "default": 0.25,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "specular",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "roughness",
+          "type": "number",
+          "default": 0.025,
+          "min": 0.001,
+          "max": 0.5
+        },
+        {
+          "name": "metal",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 1
         }
       ]
     },
@@ -2279,6 +2973,304 @@
           "name": "offset",
           "type": "point",
           "default": [0, 0]
+        },
+        {
+          "name": "mode",
+          "type": "choice",
+          "default": "replace",
+          "choices": ["replace", "add", "multiply", "screen", "overlay"]
+        },
+        {
+          "name": "mix",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 1
+        }
+      ]
+    },
+    {
+      "id": "aeFractalNoise",
+      "category": "procedural",
+      "pt": "Ruído fractal (AE)",
+      "en": "Fractal Noise (AE)",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "fractalType",
+          "type": "choice",
+          "default": "basic",
+          "choices": ["basic", "turbulentSmooth", "turbulentBasic", "turbulentSharp", "dynamic", "dynamicProgressive", "dynamicTwist", "max", "smeary", "swirly", "rocky", "cloudy", "terrain", "subscale", "smallBumps", "strings", "threads"]
+        },
+        {
+          "name": "noiseType",
+          "type": "choice",
+          "default": "softLinear",
+          "choices": ["block", "linear", "softLinear", "spline"]
+        },
+        {
+          "name": "invert",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "contrast",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 10
+        },
+        {
+          "name": "brightness",
+          "type": "number",
+          "default": 0,
+          "min": -1,
+          "max": 1
+        },
+        {
+          "name": "overflow",
+          "type": "choice",
+          "default": "clip",
+          "choices": ["clip", "softClamp", "wrapBack", "allowHdr"]
+        },
+        {
+          "name": "rotation",
+          "type": "number",
+          "default": 0,
+          "min": -3600,
+          "max": 3600
+        },
+        {
+          "name": "scaleMode",
+          "type": "choice",
+          "default": "uniform",
+          "choices": ["uniform", "separate"]
+        },
+        {
+          "name": "scale",
+          "type": "number",
+          "default": 100,
+          "min": 1,
+          "max": 1000
+        },
+        {
+          "name": "scaleWidth",
+          "type": "number",
+          "default": 100,
+          "min": 1,
+          "max": 1000
+        },
+        {
+          "name": "scaleHeight",
+          "type": "number",
+          "default": 100,
+          "min": 1,
+          "max": 1000
+        },
+        {
+          "name": "offset",
+          "type": "point",
+          "default": [0, 0]
+        },
+        {
+          "name": "complexity",
+          "type": "integer",
+          "default": 6,
+          "min": 1,
+          "max": 8
+        },
+        {
+          "name": "subInfluence",
+          "type": "number",
+          "default": 0.7,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "subScaling",
+          "type": "number",
+          "default": 2,
+          "min": 0.5,
+          "max": 4
+        },
+        {
+          "name": "subRotation",
+          "type": "number",
+          "default": 0,
+          "min": -3600,
+          "max": 3600
+        },
+        {
+          "name": "subOffset",
+          "type": "point",
+          "default": [0, 0]
+        },
+        {
+          "name": "evolution",
+          "type": "number",
+          "default": 0,
+          "min": -3600,
+          "max": 3600
+        },
+        {
+          "name": "seed",
+          "type": "integer",
+          "default": 0,
+          "min": 0,
+          "max": 99999
+        },
+        {
+          "name": "mode",
+          "type": "choice",
+          "default": "replace",
+          "choices": ["replace", "add", "multiply", "screen", "overlay"]
+        },
+        {
+          "name": "mix",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 1
+        }
+      ]
+    },
+    {
+      "id": "sapphireGradientMulti",
+      "category": "procedural",
+      "pt": "Gradiente múltiplo (Sapphire)",
+      "en": "S_GradientMulti",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "stops",
+          "type": "stops",
+          "default": [
+            {
+              "offset": 0,
+              "color": "#FFFFFF"
+            },
+            {
+              "offset": 0.2,
+              "color": "#FF0000"
+            },
+            {
+              "offset": 0.4,
+              "color": "#FFFF00"
+            },
+            {
+              "offset": 0.6,
+              "color": "#00FF00"
+            },
+            {
+              "offset": 0.8,
+              "color": "#0000FF"
+            },
+            {
+              "offset": 1,
+              "color": "#000000"
+            }
+          ]
+        },
+        {
+          "name": "shape",
+          "type": "choice",
+          "default": "linear",
+          "choices": ["linear", "radial"]
+        },
+        {
+          "name": "angle",
+          "type": "number",
+          "default": 0,
+          "min": -3600,
+          "max": 3600
+        },
+        {
+          "name": "center",
+          "type": "point",
+          "default": [0, 0]
+        },
+        {
+          "name": "opacity",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "mode",
+          "type": "choice",
+          "default": "replace",
+          "choices": ["replace", "add", "multiply", "screen", "overlay"]
+        },
+        {
+          "name": "mix",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 1
+        }
+      ]
+    },
+    {
+      "id": "aeCellPattern",
+      "category": "procedural",
+      "pt": "Padrão de células (AE)",
+      "en": "Cell Pattern (AE)",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "pattern",
+          "type": "choice",
+          "default": "bubbles",
+          "choices": ["bubbles", "crystallize", "pillow", "mixedCrystals", "kaleidoscope", "tubular"]
+        },
+        {
+          "name": "invert",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "contrast",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 10
+        },
+        {
+          "name": "brightness",
+          "type": "number",
+          "default": 0,
+          "min": -1,
+          "max": 1
+        },
+        {
+          "name": "size",
+          "type": "number",
+          "default": 40,
+          "min": 1,
+          "max": 200
+        },
+        {
+          "name": "offset",
+          "type": "point",
+          "default": [0, 0]
+        },
+        {
+          "name": "evolution",
+          "type": "number",
+          "default": 0,
+          "min": -3600,
+          "max": 3600
+        },
+        {
+          "name": "seed",
+          "type": "integer",
+          "default": 0,
+          "min": 0,
+          "max": 99999
         },
         {
           "name": "mode",

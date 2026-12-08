@@ -866,6 +866,256 @@
           "type": "object",
           "properties": {
             "type": {
+              "const": "aeCurves"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "rgbP1x": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "rgbP1y": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "rgbP2x": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "rgbP2y": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "rP1x": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "rP1y": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "rP2x": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "rP2y": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "gP1x": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "gP1y": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "gP2x": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "gP2y": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "bP1x": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "bP1y": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "bP2x": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "bP2y": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Curves (AE) (Color & light). Per-channel curve (RGB and R, G, B) with two movable points per channel, like After Effects Curves."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "aeGlow"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "threshold": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "radius": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "intensity": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "basedOn": {
+              "type": "string",
+              "enum": ["alpha", "color"]
+            },
+            "composite": {
+              "type": "string",
+              "enum": ["above", "behind", "none"]
+            },
+            "operation": {
+              "type": "string",
+              "enum": ["none", "normal", "add", "screen"]
+            },
+            "dimensions": {
+              "type": "string",
+              "enum": ["both", "horizontal", "vertical"]
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Glow (AE) (Color & light). After Effects Glow: threshold, blur and composite (add, screen, normal) above or behind the original."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "aeLumetri"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "exposure": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "contrast": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "highlights": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "shadows": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "whites": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "blacks": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "temperature": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "tint": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "saturation": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "vibrance": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "vignetteAmount": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "vignetteMidpoint": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "vignetteRoundness": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "vignetteFeather": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Lumetri Color (Color & light). After Effects/Premiere colour correction: exposure, contrast, highlights, shadows, temperature, saturation, vibrance and vignette."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "aeBlackWhite"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "reds": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "yellows": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "greens": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "cyans": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "blues": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "magentas": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "tintColor": {
+              "$ref": "#/$defs/animColor"
+            },
+            "tintAmount": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Black & White (AE) (Color & light). After Effects Black & White: six controls per colour range, with an optional tint."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "aePhotoFilter"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "filterColor": {
+              "$ref": "#/$defs/animColor"
+            },
+            "density": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "preserveLuminosity": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Photo Filter (AE) (Color & light). After Effects Photo Filter: colours the layer with the filter colour and density, with preserve luminosity."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "bccGlint"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "threshold": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "intensity": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "rayLength": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "rayCount": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "angle": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "glintColor": {
+              "$ref": "#/$defs/animColor"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Glint (BCC) (Color & light). Star-shaped glints on the highlights (BCC Glint): rays from the areas above the threshold."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
               "const": "blur"
             },
             "enabled": {
@@ -968,6 +1218,29 @@
           "additionalProperties": false,
           "required": ["type"],
           "description": "Radial Blur (Blur & sharpen). Spin (degrees) or zoom (% of the distance to the centre) blur."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "aeSmartBlur"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "radius": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "threshold": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "mixAmount": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Smart Blur (AE) (Blur & sharpen). Edge-preserving blur (After Effects Smart Blur): only blurs where the local contrast is below the threshold."
         },
         {
           "type": "object",
@@ -1199,6 +1472,67 @@
           "additionalProperties": false,
           "required": ["type"],
           "description": "Ripple (Distort). Concentric waves from the centre."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "ccGlass"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "property": {
+              "type": "string",
+              "enum": ["red", "green", "blue", "alpha", "luminance", "lightness"]
+            },
+            "softness": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "height": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "displacement": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "lightIntensity": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "lightColor": {
+              "$ref": "#/$defs/animColor"
+            },
+            "lightType": {
+              "type": "string",
+              "enum": ["distant", "point"]
+            },
+            "lightHeight": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "lightPosition": {
+              "$ref": "#/$defs/animVec2"
+            },
+            "lightDirection": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "ambient": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "diffuse": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "specular": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "roughness": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "metal": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "CC Glass (Distort). After Effects glass (CC Glass): refracts the layer through a relief map made from alpha (or luminance), with light and specular shine."
         },
         {
           "type": "object",
@@ -1661,6 +1995,76 @@
           "additionalProperties": false,
           "required": ["type"],
           "description": "Kernel (Stylize). 3×3 convolution: sharpen, emboss, edge detection, outline or the 9 weights you choose."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "ccPlastic"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "property": {
+              "type": "string",
+              "enum": ["red", "green", "blue", "alpha", "luminance", "lightness"]
+            },
+            "softness": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "height": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "cutMin": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "cutMax": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "lightIntensity": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "lightColor": {
+              "$ref": "#/$defs/animColor"
+            },
+            "lightType": {
+              "type": "string",
+              "enum": ["distant", "point"]
+            },
+            "lightHeight": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "lightPosition": {
+              "$ref": "#/$defs/animVec2"
+            },
+            "lightDirection": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "ambientLightColor": {
+              "$ref": "#/$defs/animColor"
+            },
+            "ambient": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "diffuse": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "dustAmount": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "specular": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "roughness": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "metal": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "CC Plastic (Stylize). After Effects 3D plastic (CC Plastic): relief from alpha (or luminance) with light, shadow and dust."
         },
         {
           "type": "object",
@@ -2163,6 +2567,188 @@
           "additionalProperties": false,
           "required": ["type"],
           "description": "Grid (Procedural). Grid lines (transparent background)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "aeFractalNoise"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "fractalType": {
+              "type": "string",
+              "enum": ["basic", "turbulentSmooth", "turbulentBasic", "turbulentSharp", "dynamic", "dynamicProgressive", "dynamicTwist", "max", "smeary", "swirly", "rocky", "cloudy", "terrain", "subscale", "smallBumps", "strings", "threads"]
+            },
+            "noiseType": {
+              "type": "string",
+              "enum": ["block", "linear", "softLinear", "spline"]
+            },
+            "invert": {
+              "type": "boolean"
+            },
+            "contrast": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "brightness": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "overflow": {
+              "type": "string",
+              "enum": ["clip", "softClamp", "wrapBack", "allowHdr"]
+            },
+            "rotation": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "scaleMode": {
+              "type": "string",
+              "enum": ["uniform", "separate"]
+            },
+            "scale": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "scaleWidth": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "scaleHeight": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "offset": {
+              "$ref": "#/$defs/animVec2"
+            },
+            "complexity": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "subInfluence": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "subScaling": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "subRotation": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "subOffset": {
+              "$ref": "#/$defs/animVec2"
+            },
+            "evolution": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "seed": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "mode": {
+              "type": "string",
+              "enum": ["replace", "add", "multiply", "screen", "overlay"]
+            },
+            "mix": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Fractal Noise (AE) (Procedural). After Effects Fractal Noise with 17 fractal types, 4 noise types, transform and sub settings."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "sapphireGradientMulti"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "stops": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "offset": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "color": {
+                    "$ref": "#/$defs/color"
+                  }
+                },
+                "additionalProperties": false,
+                "required": ["offset", "color"]
+              }
+            },
+            "shape": {
+              "type": "string",
+              "enum": ["linear", "radial"]
+            },
+            "angle": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "center": {
+              "$ref": "#/$defs/animVec2"
+            },
+            "opacity": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "mode": {
+              "type": "string",
+              "enum": ["replace", "add", "multiply", "screen", "overlay"]
+            },
+            "mix": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "S_GradientMulti (Procedural). Sapphire multi-point gradient (S_GradientMulti): up to 8 colour stops, linear or radial."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "aeCellPattern"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "pattern": {
+              "type": "string",
+              "enum": ["bubbles", "crystallize", "pillow", "mixedCrystals", "kaleidoscope", "tubular"]
+            },
+            "invert": {
+              "type": "boolean"
+            },
+            "contrast": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "brightness": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "size": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "offset": {
+              "$ref": "#/$defs/animVec2"
+            },
+            "evolution": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "seed": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "mode": {
+              "type": "string",
+              "enum": ["replace", "add", "multiply", "screen", "overlay"]
+            },
+            "mix": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Cell Pattern (AE) (Procedural). After Effects Cell Pattern (Voronoi F1/F2) with 6 patterns."
         },
         {
           "type": "object",

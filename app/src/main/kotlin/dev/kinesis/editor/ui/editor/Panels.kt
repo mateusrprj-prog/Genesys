@@ -317,7 +317,8 @@ private val CURVE_PRESETS = listOf(
 
 /**
  * Bézier curve editor for the segment that starts at a keyframe, shown inline under the property list.
- * Dragging a handle or picking a preset applies the easing; the loop chips set the property's loop mode.
+ * Dragging a handle applies the easing live (one undo step per drag); picking a preset applies it at once.
+ * The loop chips set the property's loop mode.
  */
 @Composable
 fun CurveEditorPanel(
@@ -334,6 +335,8 @@ fun CurveEditorPanel(
     onCopy: ((Easing) -> Unit)? = null,
     onApplyAll: ((Easing) -> Unit)? = null,
     onGraph: (() -> Unit)? = null,
+    /** Closes the undo run opened by [onEasing]: called when a drag ends (or is cancelled) and after a preset tap. */
+    onEasingEnd: (() -> Unit)? = null,
 ) {
     var current by remember(easing) { mutableStateOf(easing) }
     var handles by remember(easing) { mutableStateOf(easing.bezierOrNull() ?: Easing.CubicBezier(0.42f, 0f, 0.58f, 1f)) }
@@ -342,6 +345,7 @@ fun CurveEditorPanel(
     val transition = rememberInfiniteTransition(label = "preview")
     val phase by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "phase")
     val latest by rememberUpdatedState(onEasing)
+    val latestEnd by rememberUpdatedState(onEasingEnd)
 
     Column(
         modifier.fillMaxWidth().background(KColors.Card).padding(horizontal = KDims.Gutter, vertical = 10.dp),
@@ -378,8 +382,10 @@ fun CurveEditorPanel(
                                 dragging = if (hypot(o.x - h1.x, o.y - h1.y) < hypot(o.x - h2.x, o.y - h2.y)) 1 else 2
                             }
                         },
-                        onDragEnd = { latest(current) },
-                        onDragCancel = { latest(current) },
+                        // The easing is applied live, on every move: the preview and the animation
+                        // follow the finger. The drag is one undo step (see onEasing/onEasingEnd).
+                        onDragEnd = { latest(current); latestEnd?.invoke() },
+                        onDragCancel = { latest(current); latestEnd?.invoke() },
                     ) { change, _ ->
                         change.consume()
                         val w = size.width.toFloat(); val h = size.height.toFloat()
@@ -396,11 +402,13 @@ fun CurveEditorPanel(
                                 cy.copy(cycles = ((1f / span * 2f).roundToInt() / 2f).coerceIn(Easing.Cyclic.MIN_CYCLES, Easing.Cyclic.MAX_CYCLES))
                             }
                             current = wave
+                            latest(current)
                             return@detectDragGestures
                         }
                         val y = ((h - change.position.y) / h * 2f - 0.5f).coerceIn(-0.5f, 1.5f)
                         handles = if (dragging == 1) handles.copy(x1 = x, y1 = y) else handles.copy(x2 = x, y2 = y)
                         current = handles
+                        latest(current)
                     }
                 },
         ) {
@@ -448,6 +456,8 @@ fun CurveEditorPanel(
                     onClick = {
                         current = wave
                         onEasing(wave)
+                        // A tap is a complete edit: close its undo run so a later drag does not merge into it.
+                        latestEnd?.invoke()
                     },
                 )
             }
@@ -460,6 +470,8 @@ fun CurveEditorPanel(
                         current = e
                         p.bezier?.let { handles = it }
                         onEasing(e)
+                        // A tap is a complete edit: close its undo run so a later drag does not merge into it.
+                        latestEnd?.invoke()
                     },
                 )
             }
@@ -486,6 +498,8 @@ fun CurveEditorPanel(
             e.bezierOrNull()?.let { handles = it }
             (e as? Easing.Cyclic)?.let { wave = it }
             onEasing(e)
+            // A tap is a complete edit: close its undo run so a later drag does not merge into it.
+            latestEnd?.invoke()
         }
         if (onSave != null) {
             OverlineLabel(stringResource(R.string.my_curves))

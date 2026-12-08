@@ -160,7 +160,7 @@ private fun BrandArt() {
     val t = rememberInfiniteTransition(label = "brand")
     val angle by t.animateFloat(-5f, 5f, infiniteRepeatable(tween(2200), RepeatMode.Reverse), label = "tilt")
     Image(
-        painterResource(R.drawable.kinesis_logo), contentDescription = stringResource(R.string.app_name),
+        painterResource(R.drawable.genesys_logo), contentDescription = stringResource(R.string.app_name),
         modifier = Modifier.size(150.dp).rotate(angle),
     )
 }

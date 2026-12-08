@@ -901,8 +901,12 @@ class EditorViewModel(app: Application, val projectId: String) : AndroidViewMode
     private fun <T> withLoop(l: Layer, prop: AnimProp<T>, mode: dev.kinesis.core.anim.LoopMode): Layer =
         prop.set(l, prop.get(l).copy(loop = mode))
 
-    fun setEasing(layerId: String, prop: AnimProp<*>, index: Int, easing: Easing) =
-        updateLayer(layerId) { l -> prop.setEasing(l, index, easing) }
+    /**
+     * Sets the easing of one keyframe segment. Edits sharing a non-null [coalesceKey] (one drag gesture)
+     * become a single undo step; call [endGesture] when the gesture finishes.
+     */
+    fun setEasing(layerId: String, prop: AnimProp<*>, index: Int, easing: Easing, coalesceKey: String? = null) =
+        updateLayer(layerId, coalesceKey) { l -> prop.setEasing(l, index, easing) }
 
     /** Applies [easing] to every keyframe segment of [prop]. */
     fun setEasingAll(layerId: String, prop: AnimProp<*>, easing: Easing) =

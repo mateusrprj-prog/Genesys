@@ -620,6 +620,60 @@ Tabela completa (gerada a partir do registro de efeitos do core):
 |  |  | `highlights` | `#808080` | cor |
 |  |  | `preserveLuminosity` | `true` | `true`/`false` (estático) |
 | `vibrance` (Vibração) | Cor e luz | `vibrance` | `0.5` | -1..1 % |
+| `aeCurves` (Curvas (AE)) | Cor e luz | `rgbP1x` | `0.25` | 0..1 |
+|  |  | `rgbP1y` | `0.25` | 0..1 |
+|  |  | `rgbP2x` | `0.75` | 0..1 |
+|  |  | `rgbP2y` | `0.75` | 0..1 |
+|  |  | `rP1x` | `0.25` | 0..1 |
+|  |  | `rP1y` | `0.25` | 0..1 |
+|  |  | `rP2x` | `0.75` | 0..1 |
+|  |  | `rP2y` | `0.75` | 0..1 |
+|  |  | `gP1x` | `0.25` | 0..1 |
+|  |  | `gP1y` | `0.25` | 0..1 |
+|  |  | `gP2x` | `0.75` | 0..1 |
+|  |  | `gP2y` | `0.75` | 0..1 |
+|  |  | `bP1x` | `0.25` | 0..1 |
+|  |  | `bP1y` | `0.25` | 0..1 |
+|  |  | `bP2x` | `0.75` | 0..1 |
+|  |  | `bP2y` | `0.75` | 0..1 |
+| `aeGlow` (Brilho (AE)) | Cor e luz | `threshold` | `60` | 0..100 |
+|  |  | `radius` | `10` | 0..1000 px |
+|  |  | `intensity` | `1` | 0..4 × |
+|  |  | `basedOn` | `"color"` | `alpha`, `color` (estático) |
+|  |  | `composite` | `"behind"` | `above`, `behind`, `none` (estático) |
+|  |  | `operation` | `"add"` | `none`, `normal`, `add`, `screen` (estático) |
+|  |  | `dimensions` | `"both"` | `both`, `horizontal`, `vertical` (estático) |
+| `aeLumetri` (Lumetri Color) | Cor e luz | `exposure` | `0` | -5..5 EV |
+|  |  | `contrast` | `0` | -100..100 |
+|  |  | `highlights` | `0` | -100..100 |
+|  |  | `shadows` | `0` | -100..100 |
+|  |  | `whites` | `0` | -100..100 |
+|  |  | `blacks` | `0` | -100..100 |
+|  |  | `temperature` | `0` | -100..100 |
+|  |  | `tint` | `0` | -100..100 |
+|  |  | `saturation` | `100` | 0..200 |
+|  |  | `vibrance` | `0` | -100..100 |
+|  |  | `vignetteAmount` | `0` | -100..100 |
+|  |  | `vignetteMidpoint` | `50` | 0..100 |
+|  |  | `vignetteRoundness` | `0` | -100..100 |
+|  |  | `vignetteFeather` | `50` | 0..100 |
+| `aeBlackWhite` (Preto e branco (AE)) | Cor e luz | `reds` | `40` | -200..300 |
+|  |  | `yellows` | `60` | -200..300 |
+|  |  | `greens` | `40` | -200..300 |
+|  |  | `cyans` | `60` | -200..300 |
+|  |  | `blues` | `20` | -200..300 |
+|  |  | `magentas` | `80` | -200..300 |
+|  |  | `tintColor` | `#FFFFFF` | cor |
+|  |  | `tintAmount` | `0` | 0..100 |
+| `aePhotoFilter` (Filtro de foto (AE)) | Cor e luz | `filterColor` | `#FF9E1A` | cor |
+|  |  | `density` | `25` | 0..100 |
+|  |  | `preserveLuminosity` | `true` | `true`/`false` (estático) |
+| `bccGlint` (Glint (BCC)) | Cor e luz | `threshold` | `0.6` | 0..1 % |
+|  |  | `intensity` | `1` | 0..4 × |
+|  |  | `rayLength` | `60` | 0..200 px |
+|  |  | `rayCount` | `4` | inteiro 2..8 |
+|  |  | `angle` | `0` | -3600..3600 ° |
+|  |  | `glintColor` | `#FFFFFF` | cor |
 | `blur` (Desfoque gaussiano) | Desfoque e nitidez | `radius` | `12` | 0..500 px |
 | `sharpen` (Nitidez) | Desfoque e nitidez | `amount` | `0.5` | 0..5 × |
 |  |  | `radius` | `1.5` | 0.5..20 px |
@@ -632,6 +686,9 @@ Tabela completa (gerada a partir do registro de efeitos do core):
 | `radialBlur` (Desfoque radial) | Desfoque e nitidez | `mode` | `"zoom"` | `spin`, `zoom` (estático) |
 |  |  | `amount` | `10` | 0..100 |
 |  |  | `center` | `[0, 0]` | `[x, y]` px relativos à origem da camada |
+| `aeSmartBlur` (Desfoque inteligente (AE)) | Desfoque e nitidez | `radius` | `8` | 0..50 px |
+|  |  | `threshold` | `0.1` | 0..1 % |
+|  |  | `mixAmount` | `1` | 0..1 % |
 | `pinchBulge` (Pinçar/Estufar) | Distorção | `amount` | `0.5` | -1..1 % |
 |  |  | `center` | `[0, 0]` | `[x, y]` px relativos à origem da camada |
 |  |  | `radius` | `300` | 0..8000 px |
@@ -675,6 +732,21 @@ Tabela completa (gerada a partir do registro de efeitos do core):
 |  |  | `phase` | `0` | -3600..3600 ° |
 |  |  | `radius` | `600` | 0..8000 px |
 |  |  | `center` | `[0, 0]` | `[x, y]` px relativos à origem da camada |
+| `ccGlass` (CC Glass) | Distorção | `property` | `"alpha"` | `red`, `green`, `blue`, `alpha`, `luminance`, `lightness` (estático) |
+|  |  | `softness` | `20` | 0..500 px |
+|  |  | `height` | `25` | -100..100 |
+|  |  | `displacement` | `100` | -500..500 px |
+|  |  | `lightIntensity` | `1` | 0..10 × |
+|  |  | `lightColor` | `#FFFFFF` | cor |
+|  |  | `lightType` | `"distant"` | `distant`, `point` (estático) |
+|  |  | `lightHeight` | `65` | -100..100 |
+|  |  | `lightPosition` | `[0, 0]` | `[x, y]` px relativos à origem da camada — com `lightType: "point"` |
+|  |  | `lightDirection` | `-45` | -3600..3600 ° |
+|  |  | `ambient` | `0.5` | 0..2 × |
+|  |  | `diffuse` | `0.5` | 0..1 % |
+|  |  | `specular` | `0.5` | 0..1 % |
+|  |  | `roughness` | `0.025` | 0.001..0.5 |
+|  |  | `metal` | `1` | 0..1 % |
 | `autoShake` (Tremor automático) | Movimentar e transformar | `amplitude` | `10` | 0..1000 px |
 |  |  | `frequency` | `8` | 0..60 Hz |
 |  |  | `axes` | `"xy"` | `xy`, `x`, `y` (estático) |
@@ -743,6 +815,24 @@ Tabela completa (gerada a partir do registro de efeitos do core):
 |  |  | `weight6` | `0` | -10..10 — com `preset: "custom"` |
 |  |  | `weight7` | `0` | -10..10 — com `preset: "custom"` |
 |  |  | `weight8` | `0` | -10..10 — com `preset: "custom"` |
+| `ccPlastic` (CC Plastic) | Estilizar | `property` | `"alpha"` | `red`, `green`, `blue`, `alpha`, `luminance`, `lightness` (estático) |
+|  |  | `softness` | `20` | 0..500 px |
+|  |  | `height` | `25` | -100..100 |
+|  |  | `cutMin` | `0` | 0..100 |
+|  |  | `cutMax` | `100` | 0..100 |
+|  |  | `lightIntensity` | `1` | 0..10 × |
+|  |  | `lightColor` | `#FFFFFF` | cor |
+|  |  | `lightType` | `"distant"` | `distant`, `point` (estático) |
+|  |  | `lightHeight` | `65` | -100..100 |
+|  |  | `lightPosition` | `[0, 0]` | `[x, y]` px relativos à origem da camada — com `lightType: "point"` |
+|  |  | `lightDirection` | `-45` | -3600..3600 ° |
+|  |  | `ambientLightColor` | `#FFFFFF` | cor |
+|  |  | `ambient` | `0.75` | 0..2 × |
+|  |  | `diffuse` | `0.25` | 0..1 % |
+|  |  | `dustAmount` | `0.25` | 0..1 % |
+|  |  | `specular` | `1` | 0..1 % |
+|  |  | `roughness` | `0.025` | 0.001..0.5 |
+|  |  | `metal` | `1` | 0..1 % |
 | `blockGlitch` (Glitch em blocos) | Glitch | `blockSize` | `48` | 4..2000 px |
 |  |  | `intensity` | `0.5` | 0..1 % |
 |  |  | `rate` | `8` | 0..60 Hz |
@@ -827,6 +917,44 @@ Tabela completa (gerada a partir do registro de efeitos do core):
 |  |  | `color` | `#FFFFFF` | cor |
 |  |  | `angle` | `0` | -3600..3600 ° |
 |  |  | `offset` | `[0, 0]` | `[x, y]` px relativos à origem da camada |
+|  |  | `mode` | `"replace"` | `replace`, `add`, `multiply`, `screen`, `overlay` (estático) |
+|  |  | `mix` | `1` | 0..1 % |
+| `aeFractalNoise` (Ruído fractal (AE)) | Procedimental | `fractalType` | `"basic"` | `basic`, `turbulentSmooth`, `turbulentBasic`, `turbulentSharp`, `dynamic`, `dynamicProgressive`, `dynamicTwist`, `max`, `smeary`, `swirly`, `rocky`, `cloudy`, `terrain`, `subscale`, `smallBumps`, `strings`, `threads` (estático) |
+|  |  | `noiseType` | `"softLinear"` | `block`, `linear`, `softLinear`, `spline` (estático) |
+|  |  | `invert` | `false` | `true`/`false` (estático) |
+|  |  | `contrast` | `1` | 0..10 × |
+|  |  | `brightness` | `0` | -1..1 % |
+|  |  | `overflow` | `"clip"` | `clip`, `softClamp`, `wrapBack`, `allowHdr` (estático) |
+|  |  | `rotation` | `0` | -3600..3600 ° |
+|  |  | `scaleMode` | `"uniform"` | `uniform`, `separate` (estático) |
+|  |  | `scale` | `100` | 1..1000 |
+|  |  | `scaleWidth` | `100` | 1..1000 — com `scaleMode: "separate"` |
+|  |  | `scaleHeight` | `100` | 1..1000 — com `scaleMode: "separate"` |
+|  |  | `offset` | `[0, 0]` | `[x, y]` px relativos à origem da camada |
+|  |  | `complexity` | `6` | inteiro 1..8 |
+|  |  | `subInfluence` | `0.7` | 0..1 % |
+|  |  | `subScaling` | `2` | 0.5..4 × |
+|  |  | `subRotation` | `0` | -3600..3600 ° |
+|  |  | `subOffset` | `[0, 0]` | `[x, y]` px relativos à origem da camada |
+|  |  | `evolution` | `0` | -3600..3600 ° |
+|  |  | `seed` | `0` | inteiro 0..99999 |
+|  |  | `mode` | `"replace"` | `replace`, `add`, `multiply`, `screen`, `overlay` (estático) |
+|  |  | `mix` | `1` | 0..1 % |
+| `sapphireGradientMulti` (Gradiente múltiplo (Sapphire)) | Procedimental | `stops` | `#FFFFFF`@0 → `#FF0000`@0.2 → `#FFFF00`@0.4 → `#00FF00`@0.6 → `#0000FF`@0.8 → `#000000`@1 | 2 a 8 stops `{offset, color}` (estático) |
+|  |  | `shape` | `"linear"` | `linear`, `radial` (estático) |
+|  |  | `angle` | `0` | -3600..3600 ° |
+|  |  | `center` | `[0, 0]` | `[x, y]` px relativos à origem da camada |
+|  |  | `opacity` | `1` | 0..1 % |
+|  |  | `mode` | `"replace"` | `replace`, `add`, `multiply`, `screen`, `overlay` (estático) |
+|  |  | `mix` | `1` | 0..1 % |
+| `aeCellPattern` (Padrão de células (AE)) | Procedimental | `pattern` | `"bubbles"` | `bubbles`, `crystallize`, `pillow`, `mixedCrystals`, `kaleidoscope`, `tubular` (estático) |
+|  |  | `invert` | `false` | `true`/`false` (estático) |
+|  |  | `contrast` | `1` | 0..10 × |
+|  |  | `brightness` | `0` | -1..1 % |
+|  |  | `size` | `40` | 1..200 |
+|  |  | `offset` | `[0, 0]` | `[x, y]` px relativos à origem da camada |
+|  |  | `evolution` | `0` | -3600..3600 ° |
+|  |  | `seed` | `0` | inteiro 0..99999 |
 |  |  | `mode` | `"replace"` | `replace`, `add`, `multiply`, `screen`, `overlay` (estático) |
 |  |  | `mix` | `1` | 0..1 % |
 | `chromaKey` (Chroma key) | Fosco, máscara e chave | `color` | `#00FF00` | cor |

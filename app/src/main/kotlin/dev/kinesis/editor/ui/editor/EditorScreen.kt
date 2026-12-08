@@ -525,7 +525,7 @@ private fun CurveEditors(vm: EditorViewModel, project: dev.kinesis.core.model.Kn
         CurveEditorPanel(
             easing = keyframe.easing,
             loop = animatable.loop,
-            onEasing = { vm.setEasing(layer.id, prop, target.keyIndex, it) },
+            onEasing = { vm.setEasing(layer.id, prop, target.keyIndex, it, "curve:${layer.id}:${prop.id}:${target.keyIndex}") },
             onLoop = { vm.setLoop(layer.id, prop, it) },
             onClose = onClose,
             saved = AppSettings.savedEasings,
@@ -535,6 +535,8 @@ private fun CurveEditors(vm: EditorViewModel, project: dev.kinesis.core.model.Kn
             onCopy = { vm.copyEasing(it) },
             onApplyAll = { vm.setEasingAll(layer.id, prop, it) },
             onGraph = { onShowGraph(true) },
+            // One drag is one undo step: the panel applies live per move and closes the run here.
+            onEasingEnd = { vm.endGesture() },
         )
     }
 }

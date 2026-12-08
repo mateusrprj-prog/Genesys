@@ -434,11 +434,18 @@ private fun NavItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label
 
 @Composable
 private fun Brand() {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Image(painterResource(R.drawable.kinesis_logo), contentDescription = null, modifier = Modifier.size(36.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
-    }
+    // The Genesys logo is a wide wordmark, not a square symbol: the old 36 dp square
+    // slot would shrink it to an illegible miniature, and the app-name text beside it
+    // would just repeat the word already drawn in the logo. The header therefore shows
+    // the wordmark itself, at 30 dp tall, with no duplicated text beside it.
+    // (genesys_logo_wide.png: artwork-bbox crop of the supplied logo, white background,
+    // 1081x418, so it stays legible on the dark and the light theme alike.)
+    Image(
+        painterResource(R.drawable.genesys_logo_wide),
+        contentDescription = stringResource(R.string.app_name),
+        modifier = Modifier.size(78.dp, 30.dp),
+        contentScale = ContentScale.Fit,
+    )
 }
 
 @Composable

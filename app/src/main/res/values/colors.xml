@@ -2,5 +2,5 @@
 <resources>
     <color name="kinesis_background">#FF121520</color>
     <color name="kinesis_accent">#FF4C8DFF</color>
-    <color name="ic_launcher_background">#FF0B0930</color>
+    <color name="ic_launcher_background">#FFFFFFFF</color>
 </resources>

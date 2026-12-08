@@ -101,6 +101,10 @@ fun GraphEditorPanel(
     var hidden by remember(layer.id, prop.id) { mutableStateOf(setOf<Int>()) }
     val local = vm.localTime(layer)
     val latestLayer by rememberUpdatedState(layer)
+    // The selection at drag start: read fresh inside the gesture instead of keying the pointerInput on
+    // selKey/selComp (writing those from onDragStart restarted the gesture and killed the drag).
+    val latestSelKey by rememberUpdatedState(selKey)
+    val latestSelComp by rememberUpdatedState(selComp)
 
     // View box: time and value ranges that hold every keyframe and the sampled curve.
     val first = keys.firstOrNull()?.time ?: 0.0
@@ -160,7 +164,9 @@ fun GraphEditorPanel(
                         if (best.second >= 0) selComp = best.second
                     }
                 }
-                .pointerInput(keys.size, comps, hidden, selKey, selComp) {
+                // NOTE: selKey/selComp are deliberately NOT keys here. onDragStart writes them when it grabs
+                // a keyframe; keying on them would restart this block mid-gesture, cancelling the drag.
+                .pointerInput(keys.size, comps, hidden) {
                     // 0 = nothing, 1 = keyframe, 2 = first handle, 3 = second handle
                     var mode = 0
                     var key = -1
@@ -172,9 +178,9 @@ fun GraphEditorPanel(
                             val a = p.get(latestLayer)
                             mode = 0
                             var bestD = 28.dp.toPx()
-                            handlePositions(a, selKey, selComp, ::pos)?.let { (h1, h2) ->
-                                hypot(h1.x - o.x, h1.y - o.y).takeIf { it < bestD }?.let { bestD = it; mode = 2; key = selKey; comp = selComp }
-                                hypot(h2.x - o.x, h2.y - o.y).takeIf { it < bestD }?.let { bestD = it; mode = 3; key = selKey; comp = selComp }
+                            handlePositions(a, latestSelKey, latestSelComp, ::pos)?.let { (h1, h2) ->
+                                hypot(h1.x - o.x, h1.y - o.y).takeIf { it < bestD }?.let { bestD = it; mode = 2; key = latestSelKey; comp = latestSelComp }
+                                hypot(h2.x - o.x, h2.y - o.y).takeIf { it < bestD }?.let { bestD = it; mode = 3; key = latestSelKey; comp = latestSelComp }
                             }
                             a.keyframes.forEachIndexed { k, kf ->
                                 val values = componentsOf(kf.value) ?: return@forEachIndexed
