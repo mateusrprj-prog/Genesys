@@ -158,10 +158,13 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
     val projectRevision by vm.projectRevision.collectAsState()
     // Timeline pre-render (V5): rendering while the job runs; ready while the cache matches the project;
     // stale once an edit moves the revision past the render.
+    // Local capture: timelineProxy is a delegated property, so Kotlin cannot smart-cast it after the
+    // null check — capture it in a plain local first.
+    val proxy = timelineProxy
     val prerenderState = when {
         exportState is ExportUiState.Running && (exportState as ExportUiState.Running).preRenderTimeline -> TimelinePrerenderState.RENDERING
-        timelineProxy == null -> TimelinePrerenderState.NONE
-        timelineProxy.revision == projectRevision -> TimelinePrerenderState.READY
+        proxy == null -> TimelinePrerenderState.NONE
+        proxy.revision == projectRevision -> TimelinePrerenderState.READY
         else -> TimelinePrerenderState.STALE
     }
 
