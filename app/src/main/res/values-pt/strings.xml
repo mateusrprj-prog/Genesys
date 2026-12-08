@@ -190,6 +190,11 @@
     <string name="outline">Contorno</string>
     <string name="override_material">Substituir material</string>
     <string name="parent">Pai</string>
+    <string name="link_parent">Vincular ao pai</string>
+    <string name="parent_linked">1 camada seguindo %1$s</string>
+    <string name="parent_new_null">Novo nulo</string>
+    <string name="parent_picker_title">Vincular camada</string>
+    <string name="parent_removed">Vínculo com o pai removido</string>
     <string name="path_hint">Arraste os quadradinhos no viewport para mover os pontos.</string>
     <string name="pause">Pausar</string>
     <string name="play">Reproduzir</string>

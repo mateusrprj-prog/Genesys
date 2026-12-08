@@ -355,7 +355,10 @@ fun CurveEditorPanel(
     val latestEnd by rememberUpdatedState(onEasingEnd)
 
     Column(
-        modifier.fillMaxWidth().background(KColors.Card).padding(horizontal = KDims.Gutter, vertical = 10.dp),
+        // V4: scrollable as a safety net, so nothing is ever cut off on a short screen — the preset row
+        // and the copy/paste buttons used to sit below the fold of the 32%-high dock. Drags that start
+        // on the curve canvas still edit the curve (the canvas consumes them); drags elsewhere scroll.
+        modifier.fillMaxWidth().background(KColors.Card).verticalScroll(rememberScrollState()).padding(horizontal = KDims.Gutter, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -368,7 +371,9 @@ fun CurveEditorPanel(
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(150.dp)
+                // V4: taller — the graph used to be a short strip under the rotation dial, which took the
+                // space above it. The dial is hidden while this panel is open (see EditorScreen).
+                .height(180.dp)
                 .clip(KShapes.Tile)
                 .background(KColors.Background)
                 .pointerInput(Unit) {
@@ -524,11 +529,16 @@ fun CurveEditorPanel(
                 TextButton(onClick = { onDeleteSaved(current) }) { Text(stringResource(R.string.delete_saved_curve)) }
             }
         }
-        // Actions in wrapping rows, not a horizontal LazyRow: a long label ("Apply to all keyframes")
-        // was clipped at the row edge instead of wrapping.
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (onCopy != null) TextButton(onClick = { onCopy(current) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.copy_curve)) }
-            if (onPaste != null || clipboard != null) TextButton(
+        // V4: copy/paste are filled buttons, always visible — as plain text buttons at the bottom of a
+        // squeezed panel they were cut off the screen and never found. Paste stays disabled until
+        // something is copied ([canPaste]).
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = { onCopy?.invoke(current) },
+                enabled = onCopy != null,
+                modifier = Modifier.weight(1f),
+            ) { Text(stringResource(R.string.copy_curve)) }
+            Button(
                 onClick = { onPaste?.invoke() ?: clipboard?.let { pick(it) } },
                 enabled = canPaste,
                 modifier = Modifier.weight(1f),
@@ -616,6 +626,80 @@ private fun presetDisplayName(p: EasingPreset): String = when (p) {
     EasingPreset.EASE_IN_ELASTIC -> "EaseIn Elastic"
     EasingPreset.EASE_OUT_ELASTIC -> "EaseOut Elastic"
     EasingPreset.EASE_IN_OUT_ELASTIC -> "EaseInOut Elastic"
+}
+
+// ---------------------------------------------------------------------------------------- parent picker
+
+/**
+ * Links the selected layer to a parent, like the reference editor: the chain icon in the top bar opens
+ * this list (None / the layers that can be parents / New null) and the choice is confirmed with a
+ * toast. The Parent chips in the layer panel still work, but they were buried in the "Camada" section;
+ * this sheet is one tap away. A new null matches the layer's space (2D null for a 2D layer, 3D null
+ * for a 3D layer) and is linked in the same undo step.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ParentPickerSheet(vm: EditorViewModel, project: KnsProject, layer: Layer, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    // Same candidates as the layer panel's Parent chips: siblings that can be parents.
+    val candidates = remember(project, layer.id) {
+        LayerTree.siblings(project, layer.id).filter { dev.kinesis.core.edit.TimelineOps.canParent(layer, it) }
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = KColors.Sheet, shape = KShapes.Sheet) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = KDims.Gutter, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            OverlineLabel(stringResource(R.string.parent_picker_title))
+            Text(
+                layerDisplayName(layer),
+                style = MaterialTheme.typography.titleMedium, color = KColors.TextPrimary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                ParentRow(
+                    label = stringResource(R.string.none),
+                    icon = Icons.Filled.Remove,
+                    selected = layer.parent == null,
+                    onClick = { vm.linkParent(layer.id, null, null); onDismiss() },
+                )
+                candidates.forEach { c ->
+                    ParentRow(
+                        label = middleEllipsize(layerDisplayName(c), 28),
+                        icon = layerIcon(c),
+                        selected = layer.parent == c.id,
+                        onClick = { vm.linkParent(layer.id, c.id, layerDisplayName(c)); onDismiss() },
+                    )
+                }
+                ParentRow(
+                    label = stringResource(R.string.parent_new_null),
+                    icon = Icons.Filled.CenterFocusStrong,
+                    selected = false,
+                    onClick = {
+                        vm.createNullParent(layer.id, if (layer.is3DLayer) context.getString(R.string.null_3d) else context.getString(R.string.layer_null))
+                        onDismiss()
+                    },
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun ParentRow(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = KDims.MinTouch).clip(KShapes.Tile)
+            .background(if (selected) KColors.ChipActive else Color.Transparent)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = if (selected) KColors.Accent else KColors.TextSecondary, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(
+            label, style = MaterialTheme.typography.bodyLarge,
+            color = if (selected) KColors.Accent else KColors.TextPrimary,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+        )
+    }
 }
 
 // ---------------------------------------------------------------------------------------- export

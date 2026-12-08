@@ -61,6 +61,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -74,6 +75,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -162,9 +164,11 @@ fun formatTimecode(seconds: Double, fps: Double): String {
 }
 
 /**
- * The timeline: the playhead stays in the middle of the lanes and the time runs under it. Dragging the ruler or a lane
- * sideways scrubs; a pinch zooms the time axis. Every row has a fixed head (visibility and the type of the layer, the
- * arrow of a group) and a ≡ handle at the right that moves the layer up or down.
+ * The timeline: the playhead follows the time — centred in the lanes once the track scrolls, starting at the left
+ * edge of the lanes at 00:00:00 (the scroll never goes below 0, so time 0 is never preceded by empty time and the
+ * clips start flush with the lane edge). Dragging the ruler or a lane sideways scrubs; a pinch zooms the time axis.
+ * Every row has a fixed head (visibility and the type of the layer, the arrow of a group) that never scrolls
+ * sideways with the clips, and a ≡ handle at the right that moves the layer up or down.
  */
 @Composable
 fun Timeline(
@@ -208,8 +212,12 @@ fun Timeline(
         val sidePx = with(density) { TIMELINE_SIDE.toPx() }
         val headPx = with(density) { HEAD_WIDTH.toPx() }
         val trackWidthPx = with(density) { (maxWidth - TIMELINE_SIDE * 2 - HEAD_WIDTH).toPx() }.coerceAtLeast(1f)
-        // The playhead is fixed in the middle of the lanes: the scroll follows the time.
-        val scale = TimelineScale(pxPerSecond, (time * pxPerSecond).toFloat() - trackWidthPx / 2f)
+        // The playhead follows the time and the track scrolls under it — but never past the start: at 00:00:00
+        // time 0 is at the left edge of the lanes and the clips start flush with it. Before this the scroll went
+        // negative for any time under half a viewport (time × px/s − trackWidth / 2), so the lanes showed empty
+        // time before 0 and the first clip began half a screen to the right of the lane edge.
+        val scrollPx = ((time * pxPerSecond).toFloat() - trackWidthPx / 2f).coerceAtLeast(0f)
+        val scale = TimelineScale(pxPerSecond, scrollPx)
         val currentPx by rememberUpdatedState(pxPerSecond)
         val scrub: (Float) -> Unit = { dx ->
             if (vm.playing.value) vm.pause()
@@ -276,11 +284,21 @@ fun Timeline(
                         onEditMarker = onEditMarker,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    // Fixed timecode over the playhead.
+                    // Timecode over the playhead: it follows the playhead (centred on it once the track scrolls,
+                    // flush with the left edge at 00:00:00, where the playhead itself starts at the lane edge).
+                    // onSizeChanged sits last so the measured width is the whole pill (text + paddings), which is
+                    // what the centring maths needs.
+                    var timecodeW by remember { mutableIntStateOf(0) }
                     Text(
                         formatTimecode(time, fps), style = KType.MonoLarge, color = KColors.TextPrimary,
-                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp)
-                            .clip(RoundedCornerShape(6.dp)).background(KColors.SurfaceAlt).padding(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.align(Alignment.TopStart)
+                            .offset {
+                                val x = (scale.xOf(time) - timecodeW / 2f).coerceIn(0f, (trackWidthPx - timecodeW).coerceAtLeast(0f))
+                                IntOffset(x.roundToInt(), 0)
+                            }
+                            .padding(top = 2.dp)
+                            .clip(RoundedCornerShape(6.dp)).background(KColors.SurfaceAlt).padding(horizontal = 8.dp, vertical = 2.dp)
+                            .onSizeChanged { timecodeW = it.width },
                     )
                 }
             }
@@ -307,7 +325,8 @@ fun Timeline(
                 }
             }
         }
-        // Playhead in the middle of the lanes; markers as thin guides down the lanes.
+        // Playhead at the time's own x — in the middle of the lanes while the track scrolls under it, left of
+        // centre near the start (where the scroll is clamped at 0); markers as thin guides down the lanes.
         Canvas(Modifier.fillMaxSize()) {
             val laneLeft = sidePx + headPx
             val laneRight = laneLeft + trackWidthPx
@@ -317,7 +336,7 @@ fun Timeline(
                     drawLine(markerColor(m).copy(alpha = 0.5f), Offset(mx, RULER_HEIGHT.toPx()), Offset(mx, size.height), strokeWidth = 1.dp.toPx())
                 }
             }
-            val x = laneLeft + trackWidthPx / 2f
+            val x = laneLeft + scale.xOf(time)
             drawLine(KColors.Playhead, Offset(x, 20.dp.toPx()), Offset(x, size.height), strokeWidth = 2.dp.toPx())
             drawCircle(KColors.Playhead, 4.dp.toPx(), Offset(x, 26.dp.toPx()))
         }
@@ -418,8 +437,8 @@ private fun Ruler(
             if (isMajor) drawContext.canvas.nativeCanvas.drawText(secondsLabel(t), x + 3.dp.toPx(), size.height - 14.dp.toPx(), paint)
             t += minor
         }
-        val startX = scale.xOf(0.0)
-        if (startX > 0f) drawLine(KColors.LineStrong, Offset(startX, size.height * 0.4f), Offset(startX, size.height), strokeWidth = 2f)
+        // Time 0 is at or left of the lane edge now (the scroll never goes below 0), so there is no separate
+        // zero line any more: the major tick and the "0s" label mark it.
         val endX = scale.xOf(duration)
         drawLine(KColors.Danger.copy(alpha = 0.6f), Offset(endX, size.height * 0.4f), Offset(endX, size.height), strokeWidth = 2f)
         // Markers: a flag on the ruler (with its name when there is room) and a line down the ruler.
@@ -662,10 +681,17 @@ private fun ClipView(
         if (media != null && pcm != null && !media.muted) {
             Waveform(pcm, media.sourceStart, media.speed, scale.pxPerSecond, shift = span.shift)
         }
-        Row(Modifier.align(Alignment.CenterStart).padding(start = 12.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The name sits at the visible left edge of the clip (the clip box is already the visible span, so a clip
+        // scrolled off to the left keeps its name on screen) and is cut in the middle to the visible width, so it
+        // shrinks to what fits instead of vanishing mid-glyph when only part of the clip is on screen.
+        Row(
+            Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(start = 12.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             if (AppSettings.showLayerNames) {
                 Text(
-                    middleEllipsize(layerDisplayName(layer), 24), style = MaterialTheme.typography.labelSmall, color = onClipColor(layer.type), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    middleEllipsize(layerDisplayName(layer), 24), style = MaterialTheme.typography.labelSmall, color = onClipColor(layer.type),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                 )
             }
             if (layer.locked) {

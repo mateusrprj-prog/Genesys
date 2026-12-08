@@ -190,6 +190,11 @@
     <string name="outline">Outline</string>
     <string name="override_material">Override material</string>
     <string name="parent">Parent</string>
+    <string name="link_parent">Link to parent</string>
+    <string name="parent_linked">1 layer following %1$s</string>
+    <string name="parent_new_null">New null</string>
+    <string name="parent_picker_title">Link layer</string>
+    <string name="parent_removed">Parent link removed</string>
     <string name="path_hint">Drag the square handles in the viewport to move points.</string>
     <string name="pause">Pause</string>
     <string name="play">Play</string>

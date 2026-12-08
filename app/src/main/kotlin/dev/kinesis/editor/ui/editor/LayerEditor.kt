@@ -259,7 +259,11 @@ private fun HomeGrid(vm: EditorViewModel, layer: Layer, onOpen: (EditPage) -> Un
             }
         }
         for (row in tilesFor(layer).chunked(3)) {
-            Row(Modifier.fillMaxWidth().height(72.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // V4: 80 dp, not 72 — a two-line label needs 34 dp (labelSmall is 11 sp on a 17 sp line) and
+            // the old row only left it 32 dp (72 − 12 padding − 24 icon − 4 gap), so the second line never
+            // fit and the label ellipsized to one line ("Movimento e tran…"). 80 dp leaves 44 dp for the
+            // label, with room for a larger system font as well.
+            Row(Modifier.fillMaxWidth().height(80.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // An incomplete last row stretches its tiles across the whole width (no empty gaps).
                 for (t in row) CategoryTile(t.icon, stringResource(t.label)) { onOpen(t.page) }
             }
@@ -285,14 +289,22 @@ private fun androidx.compose.foundation.layout.RowScope.QuickTile(icon: ImageVec
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.CategoryTile(icon: ImageVector, label: String, onClick: () -> Unit) {
     Column(
-        Modifier.weight(1f).fillMaxHeight().clip(TileShape).background(KColors.SurfaceAlt).clickable(onClick = onClick).padding(6.dp),
+        Modifier.weight(1f).fillMaxHeight().clip(TileShape).background(KColors.SurfaceAlt).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         // V3: a smaller icon leaves room for the two-line label — no label may be cut off.
         Icon(icon, null, tint = KColors.TextPrimary, modifier = Modifier.size(24.dp))
         Spacer(Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = KColors.TextSoft, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // V4: the label wraps on two lines and is never cut ("Movimento e transformação" showed as
+        // "Movimento e tran…" because labelSmall's 17 sp line makes two lines 34 dp, more than the
+        // 32 dp the old 72 dp row left it). Tight 13 sp line height + the taller row (80 dp) give two
+        // lines 26 dp of the 44 dp available, so even "Movimento e / transformação" fits whole.
+        Text(
+            label,
+            fontSize = 11.sp, lineHeight = 13.sp, color = KColors.TextSoft,
+            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

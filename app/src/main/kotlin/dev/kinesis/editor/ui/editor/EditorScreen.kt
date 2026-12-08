@@ -6,6 +6,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -48,6 +49,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.outlined.Close
 import dev.kinesis.core.model.Effect
 import dev.kinesis.core.model.EffectShortcut
 import dev.kinesis.core.model.Mask
@@ -74,6 +76,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -113,6 +117,12 @@ import dev.kinesis.editor.ui.theme.KShapes
 /** Free space left and right of the preview: the camera / editor-view pill sits in the right one. */
 private val PREVIEW_GUTTER = 8.dp
 private val PREVIEW_RADIUS = 24.dp
+
+/**
+ * Timeline strip that stays visible above the overlaid layer panel: the ruler is 46 dp and a
+ * horizontal drag on it scrubs ([Timeline]), so this keeps scrub working while the panel is open.
+ */
+private val TIMELINE_PEEK = 56.dp
 
 /** The editor, in its own palette (black around the preview, near-black panels, one purple for what is active). */
 @Composable
@@ -163,6 +173,8 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
     val mediaJob by vm.mediaJob.collectAsState()
     var curveTarget by remember { mutableStateOf<CurveTarget?>(null) }
     var showGraph by remember { mutableStateOf(false) }
+    /** The parent picker (the link icon in the top bar): None / parent candidates / New null. */
+    var showParentPicker by remember { mutableStateOf(false) }
     var renderError by remember { mutableStateOf<String?>(null) }
     var tool3D by remember { mutableStateOf(Tool3D.MOVE) }
     /** The properties of the selected layer, docked where the shortcut bar is. */
@@ -281,6 +293,18 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
 
     val selectedLayer = selection?.let { LayerTree.find(project, it) }
 
+    // Preview and timeline share the space between the bars; the handle between them moves the split.
+    // Hoisted out of the Column below: the overlaid layer panel (after the Column) sizes itself from the
+    // timeline's height, so it needs these values too.
+    var splitPx by remember { mutableStateOf(1f) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // The timeline keeps room for at least four layers; the preview keeps a usable minimum too (180 dp).
+    val fixedPx = with(density) { (SPLIT_HANDLE_HEIGHT + TRANSPORT_BAR_HEIGHT + 2.dp).toPx() }
+    val sharedPx = (splitPx - fixedPx).coerceAtLeast(1f)
+    val maxShare = (1f - with(density) { TIMELINE_MIN_HEIGHT.toPx() } / sharedPx).coerceIn(0.05f, 0.95f)
+    val minShare = (with(density) { 180.dp.toPx() } / sharedPx).coerceIn(0.05f, maxShare)
+    val share = previewShare.coerceIn(minShare, maxShare)
+
     BoxWithConstraints(Modifier.fillMaxSize().background(KColors.Background)) {
         val boxMaxHeight = maxHeight
         val sheetHeight = boxMaxHeight * 0.62f
@@ -306,19 +330,15 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
                 selectedLayerName = selectedLayer?.let { layerDisplayName(it) },
                 onLayerNameClick = { vm.pause(); propsFocus = null; propsDocked = true },
                 onDeselectLayer = { propsDocked = false; vm.select(null) },
+                // V4: the link icon — with a layer selected the parent picker is one tap away in the top
+                // bar, like the reference editor, instead of buried in the layer panel's "Camada" section.
+                onParentClick = if (selectedLayer != null) { { showParentPicker = true } } else null,
+                hasParent = selectedLayer?.parent != null,
             )
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = KColors.Primary)
 
-            // Preview and timeline share the space between the bars; the handle between them moves the split.
-            var splitPx by remember { mutableStateOf(1f) }
-            val density = androidx.compose.ui.platform.LocalDensity.current
-            // The timeline keeps room for at least four layers; the preview keeps a usable minimum too (180 dp: a
-            // 9:16 preview must stay legible even with the layer panel docked).
-            val fixedPx = with(density) { (SPLIT_HANDLE_HEIGHT + TRANSPORT_BAR_HEIGHT + 2.dp).toPx() }
-            val sharedPx = (splitPx - fixedPx).coerceAtLeast(1f)
-            val maxShare = (1f - with(density) { TIMELINE_MIN_HEIGHT.toPx() } / sharedPx).coerceIn(0.05f, 0.95f)
-            val minShare = (with(density) { 180.dp.toPx() } / sharedPx).coerceIn(0.05f, maxShare)
-            val share = previewShare.coerceIn(minShare, maxShare)
+            // Preview and timeline share the space between the bars (see the hoisted split above);
+            // the handle between them moves the split.
             Column(Modifier.weight(1f).fillMaxWidth().onSizeChanged { splitPx = it.height.toFloat().coerceAtLeast(1f) }) {
                 Box(Modifier.weight(if (fullscreen) 1f else share).fillMaxWidth()) {
                     PreviewArea(
@@ -376,25 +396,9 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
             }
 
             if (!fullscreen) {
+                // The layer panel no longer lives here: it floats over the bottom of the screen (the overlay
+                // after this Column), so opening it never shrinks the preview or the timeline.
                 PanelDivider()
-                if (propsDocked && selectedLayer != null) {
-                    // The layer panel, opened on demand (second tap on the clip, its name in the top bar, or after
-                    // adding an effect): it docks above the single bottom bar instead of replacing it, and the
-                    // preview is never shrunk just because a layer was selected.
-                    Column(Modifier.fillMaxWidth().height(boxMaxHeight * 0.32f).background(KColors.Sheet)) {
-                        PropertiesPanel(
-                            vm, project, time, selection,
-                            onEditCurve = { curveTarget = it },
-                            onPickTexture = { id -> textureTarget = id; pickTexture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                            onPickFont = { pickFont.launch(arrayOf("font/*", "application/x-font-ttf", "application/x-font-otf", "application/octet-stream", "*/*")) },
-                            modifier = Modifier.weight(1f),
-                            onAddEffect = { showEffects = true },
-                            focusSection = propsFocus,
-                        )
-                        CurveEditors(vm, project, curveTarget, showGraph, onShowGraph = { showGraph = it }, onClose = { curveTarget = null })
-                    }
-                    PanelDivider()
-                }
                 // One bottom bar, always the same: adding (shape, media, audio, text, element, captions, presets)
                 // and the "+" for the whole add menu. The selected layer's own actions live in its panel.
                 ShortcutBar(
@@ -407,6 +411,92 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
                     onPresets = { vm.pause(); showPlugins = true },
                     onAdd = { vm.pause(); addTab = AddTab.SHAPE },
                 )
+            }
+        }
+        // The layer panel as an overlay (V4): it floats above the bottom bar instead of taking space from
+        // the preview/timeline column, so the preview keeps its size with the panel open — the V3 bug was
+        // that this panel sat in the Column and the preview was squeezed into a strip. Its height is
+        // capped so a strip of the timeline stays visible above it: the ruler (46 dp) is the scrub
+        // control, so scrub keeps working with the panel open and the panel never covers the whole
+        // timeline. Before the first measurement (splitPx == 1f) it uses the old docked height (32%).
+        // While the curve editor is open the sheet grows to 58% so the whole curve panel (graph +
+        // presets + copy/paste) fits — the properties (with the rotation dial) are hidden then, so the
+        // curve takes the dock alone. The tall curve sheet may float over the timeline and the bottom
+        // of the preview, but it always leaves at least 180 dp of the preview visible.
+        val curveOpen = curveTarget != null
+        val panelHeight = run {
+            val preferred = boxMaxHeight * if (curveOpen) 0.58f else 0.32f
+            if (splitPx <= 1f) preferred
+            else if (curveOpen) {
+                val maxByPreview = boxMaxHeight - EDITOR_BOTTOM_HEIGHT - 180.dp
+                minOf(preferred, maxByPreview).coerceAtLeast(160.dp)
+            } else {
+                val timelinePx = ((1f - share) * sharedPx).coerceAtLeast(0f)
+                val maxByTimeline = with(density) { (timelinePx - TIMELINE_PEEK.toPx()).toDp() }
+                minOf(preferred, maxByTimeline).coerceAtLeast(160.dp)
+            }
+        }
+        if (!fullscreen && propsDocked && selectedLayer != null) {
+            // The layer panel, opened on demand (second tap on the clip, its name in the top bar, or after
+            // adding an effect). Clipped to its own bounds, so its content never paints over the bottom
+            // bar (in V3 the bar painted over the overflowing curve editor instead). Close it with the X,
+            // by dragging the handle down, with Back, or with the X on its name in the top bar. There is
+            // deliberately no tap-outside scrim: one over the timeline would eat the scrub gestures.
+            val sheetShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = EDITOR_BOTTOM_HEIGHT)
+                    .fillMaxWidth()
+                    .height(panelHeight)
+                    .shadow(8.dp, sheetShape)
+                    .clip(sheetShape)
+                    .background(KColors.Sheet),
+            ) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        Modifier.fillMaxWidth().height(28.dp)
+                            .pointerInput(Unit) {
+                                var draggedDown = 0f
+                                detectVerticalDragGestures(
+                                    onDragEnd = {
+                                        if (draggedDown > 40.dp.toPx()) {
+                                            propsDocked = false
+                                            curveTarget = null
+                                        }
+                                        draggedDown = 0f
+                                    },
+                                    onDragCancel = { draggedDown = 0f },
+                                ) { _, dy -> draggedDown += dy },
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Spacer(Modifier.weight(1f))
+                        Box(Modifier.width(56.dp).height(5.dp).clip(KShapes.Pill).background(KColors.TextSecondary))
+                        Spacer(Modifier.weight(1f))
+                        IconButton(
+                            onClick = { propsDocked = false; curveTarget = null },
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(Icons.Outlined.Close, stringResource(R.string.close), tint = KColors.TextSecondary, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    // V4: while the curve editor is open the properties are hidden — the rotation dial inside
+                    // them used to stay visible and draggable above the curve panel — and the curve takes
+                    // the sheet alone.
+                    if (!curveOpen) {
+                        PropertiesPanel(
+                            vm, project, time, selection,
+                            onEditCurve = { curveTarget = it },
+                            onPickTexture = { id -> textureTarget = id; pickTexture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            onPickFont = { pickFont.launch(arrayOf("font/*", "application/x-font-ttf", "application/x-font-otf", "application/octet-stream", "*/*")) },
+                            modifier = Modifier.weight(1f),
+                            onAddEffect = { showEffects = true },
+                            focusSection = propsFocus,
+                        )
+                    }
+                    CurveEditors(vm, project, curveTarget, showGraph, onShowGraph = { showGraph = it }, onClose = { curveTarget = null })
+                }
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = EDITOR_BOTTOM_HEIGHT + 8.dp))
@@ -496,6 +586,9 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
     if (showCaptions) CaptionsSheet(vm, project, onDismiss = { showCaptions = false })
     if (showPlugins) PluginsSheet(vm, project, selection, onDismiss = { showPlugins = false })
     if (showElements) ElementsSheet(vm, project, onDismiss = { showElements = false })
+    if (showParentPicker && selectedLayer != null) {
+        ParentPickerSheet(vm, project, selectedLayer, onDismiss = { showParentPicker = false })
+    }
     editingMarker?.let { id ->
         val marker = project.markers.firstOrNull { it.id == id }
         if (marker == null) editingMarker = null else MarkerDialog(vm, marker, project.composition.fps, time, onDismiss = { editingMarker = null })

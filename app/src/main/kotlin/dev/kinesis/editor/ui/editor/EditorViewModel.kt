@@ -750,6 +750,37 @@ class EditorViewModel(app: Application, val projectId: String) : AndroidViewMode
 
     fun setParent(id: String, parentId: String?) = edit { TimelineOps.setParent(it, id, parentId, _time.value) }
 
+    /**
+     * Links [id] to [parentId] (or unlinks when null) and confirms with a notice, like the reference
+     * editor's "1 layer(s) following the chosen parent" toast. Picking the parent the layer already
+     * has is a no-op. The candidates the picker shows are siblings that pass [TimelineOps.canParent],
+     * so the link always applies (no silent refusal, no cycle: a sibling can never be a descendant).
+     */
+    fun linkParent(id: String, parentId: String?, parentName: String?) {
+        val layer = LayerTree.find(current, id) ?: return
+        if (parentId == layer.parent) return
+        setParent(id, parentId)
+        if (parentId == null) notify(text(R.string.parent_removed))
+        else notify(text(R.string.parent_linked, parentName ?: ""))
+    }
+
+    /**
+     * Creates a null that matches [childId]'s space (2D or 3D) and makes it the child's parent, in one
+     * undo step, keeping the child selected (a plain add would select the new null instead).
+     */
+    fun createNullParent(childId: String, name: String) {
+        val child = LayerTree.find(current, childId) ?: return
+        val container = LayerTree.locate(current, childId)?.containerId
+        val nullLayer = Factory.nullObject(current, _time.value, child.is3DLayer, name)
+            .let { if (container != null) it.copy(start = it.start - LayerTree.containerOffset(current, childId)) else it }
+        edit {
+            val withNull = TimelineOps.addLayer(it, nullLayer, container)
+            TimelineOps.setParent(withNull, childId, nullLayer.id, _time.value)
+        }
+        select(childId)
+        notify(text(R.string.parent_linked, name))
+    }
+
     // ------------------------------------------------------------------ keyframes
 
     fun <T> setProperty(layerId: String, prop: AnimProp<T>, value: T, coalesceKey: String? = null) =

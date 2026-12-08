@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -140,7 +142,8 @@ fun GraphEditorPanel(
     vMin -= vPad; vMax += vPad
 
     Column(
-        modifier.fillMaxWidth().background(KColors.Card).padding(horizontal = KDims.Gutter, vertical = 10.dp),
+        // V4: scrollable as a safety net, so the copy/paste row is never cut off on a short screen.
+        modifier.fillMaxWidth().background(KColors.Card).verticalScroll(rememberScrollState()).padding(horizontal = KDims.Gutter, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -305,8 +308,21 @@ fun GraphEditorPanel(
             TextButton(onClick = { vm.copyKeyframes(layer.id, setOf(prop.id)) }) { Text(stringResource(R.string.copy_property_keyframes)) }
             TextButton(onClick = { vm.pasteKeyframes(layer.id) }, enabled = vm.keyframeClip != null) { Text(stringResource(R.string.paste_keyframes)) }
             TextButton(onClick = { vm.setEasingAll(layer.id, prop, Easing.EASE_IN_OUT) }) { Text(stringResource(R.string.smooth_all)) }
-            if (selKey >= 0) TextButton(onClick = { vm.copySelectedEasing(layer.id, prop, selKey) }) { Text(stringResource(R.string.copy_curve)) }
-            TextButton(onClick = { vm.pasteEasingToSelection(layer.id, prop, listOf(selKey)) }, enabled = vm.canPasteEasing.value && selKey >= 0) { Text(stringResource(R.string.paste_curve)) }
+        }
+        // V4: copy/paste live in their own row of filled buttons — inside the scrolling row above they
+        // could sit off-screen to the right and were never found. Paste stays disabled until something
+        // is copied, and Copy needs a keyframe selected (tap a point on the graph first).
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = { if (selKey >= 0) vm.copySelectedEasing(layer.id, prop, selKey) },
+                enabled = selKey >= 0,
+                modifier = Modifier.weight(1f),
+            ) { Text(stringResource(R.string.copy_curve)) }
+            Button(
+                onClick = { vm.pasteEasingToSelection(layer.id, prop, listOf(selKey)) },
+                enabled = vm.canPasteEasing.value && selKey >= 0,
+                modifier = Modifier.weight(1f),
+            ) { Text(stringResource(R.string.paste_curve)) }
         }
     }
 }

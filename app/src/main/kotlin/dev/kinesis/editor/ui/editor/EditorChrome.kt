@@ -25,6 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
@@ -113,6 +115,10 @@ fun EditorTopBar(
     onLayerNameClick: (() -> Unit)? = null,
     /** Clears the selection (back to the project name). */
     onDeselectLayer: (() -> Unit)? = null,
+    /** Opens the parent picker for the selected layer (the link icon); null hides the icon. */
+    onParentClick: (() -> Unit)? = null,
+    /** Whether the selected layer already has a parent (the icon shows a closed link then). */
+    hasParent: Boolean = false,
 ) {
     var text by remember(title) { mutableStateOf(title) }
     var focused by remember { mutableStateOf(false) }
@@ -124,24 +130,25 @@ fun EditorTopBar(
         CircleButton(Lucide.ArrowLeft, stringResource(R.string.close), onClose)
         if (selectedLayerName != null) {
             // The selected layer, named in full: a tap opens its panel (the sliders mark it as the way in), the X
-            // drops the selection. A long name is cut in the middle ([middleEllipsize]), never at the start, and
-            // the Export button is never pushed out.
+            // drops the selection. The pill already takes all the width the back button, the settings and Export
+            // leave it, so a long name fits by using the smaller label style and tighter chrome, and is cut in the
+            // middle ([middleEllipsize]) — never at the start — when it still does not fit; Export is never pushed out.
             Row(
                 Modifier.weight(1f).padding(horizontal = 8.dp).height(40.dp).clip(KShapes.Pill).background(KColors.SurfaceAlt)
                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.tab_properties)) { onLayerNameClick?.invoke() }
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Outlined.Tune, null, tint = KColors.Accent, modifier = Modifier.size(18.dp))
                 Text(
-                    middleEllipsize(selectedLayerName, 20), style = MaterialTheme.typography.titleMedium, color = KColors.TextPrimary,
+                    middleEllipsize(selectedLayerName, 16), style = MaterialTheme.typography.labelLarge, color = KColors.TextPrimary,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
                 )
                 if (onDeselectLayer != null) {
                     val deselect = stringResource(R.string.deselect)
                     Box(
-                        Modifier.size(32.dp).clip(CircleShape)
+                        Modifier.size(28.dp).clip(CircleShape)
                             .clickable(role = Role.Button, onClickLabel = deselect, onClick = onDeselectLayer),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -173,6 +180,15 @@ fun EditorTopBar(
                         Box(Modifier.fillMaxWidth().height(1.dp).background(if (focused) KColors.Primary else KColors.Line))
                     }
                 },
+            )
+        }
+        // V4: the link icon, one tap to the parent picker — the Parent chips in the layer panel were
+        // buried in the "Camada" section. Shown only with a layer selected; a closed link means the
+        // layer already follows a parent.
+        if (onParentClick != null) {
+            CircleButton(
+                if (hasParent) Icons.Filled.Link else Icons.Filled.LinkOff,
+                stringResource(R.string.link_parent), onParentClick,
             )
         }
         CircleButton(Lucide.Settings, stringResource(R.string.settings), onSettings)
