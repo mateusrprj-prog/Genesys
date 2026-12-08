@@ -130,6 +130,16 @@ import java.time.Instant
 import java.util.Locale
 import kotlin.math.roundToInt
 
+/**
+ * Bundled example edit, shipped inside the APK as `app/src/main/assets/sample/exemplo.knsproj`.
+ *
+ * That file does NOT exist yet: it will be created only after WIZE defines what the example edit should contain.
+ * Until then `assets.open` throws, the install below fails silently, and the home shows no card at all.
+ * When the file exists, its media is copied into `files/projects/<id>/assets/` by [ProjectStore.import], exactly
+ * like any imported `.knsproj` — a project cannot reference media straight from the APK assets.
+ */
+private const val SAMPLE_ASSET = "sample/exemplo.knsproj"
+
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val store = ProjectStore(app)
     private val _projects = MutableStateFlow<List<ProjectSummary>>(emptyList())
@@ -162,6 +172,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     init {
         store.cleanup()
         refresh()
+        viewModelScope.launch { ensureSampleProject() }
         if (!recoveryChecked) {
             recoveryChecked = true
             viewModelScope.launch {
@@ -185,6 +196,39 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _projects.value = withContext(Dispatchers.IO) { store.list() }
             _loaded.value = true
+        }
+    }
+
+    /**
+     * Installs the bundled example edit once, the first time the home opens (or again if the stored project was
+     * deleted). Returns the installed project id, or null when there is nothing to install: the asset does not
+     * exist yet, or the import failed. Any failure is silent on purpose — a missing example must never break
+     * the home screen, it just means no card is shown.
+     */
+    private suspend fun ensureSampleProject(): String? {
+        val app = getApplication<Application>()
+        AppSettings.sampleProjectId?.let { id ->
+            if (withContext(Dispatchers.IO) { store.projectFile(id).isFile }) return id
+        }
+        val id = withContext(Dispatchers.IO) {
+            try {
+                app.assets.open(SAMPLE_ASSET).use { store.import(it).id }
+            } catch (e: Exception) {
+                null
+            }
+        }
+        AppSettings.setSampleProjectId(app, id)
+        if (id != null) refresh()
+        return id
+    }
+
+    /** Opens a copy of the example edit, so edits never touch the bundled original. Reinstalls it first if needed. */
+    fun openSample(open: (String) -> Unit) {
+        viewModelScope.launch {
+            val id = ensureSampleProject() ?: return@launch
+            val copy = withContext(Dispatchers.IO) { runCatching { store.duplicate(id) }.getOrNull() } ?: return@launch
+            refresh()
+            open(copy)
         }
     }
 
@@ -263,6 +307,7 @@ fun HomeScreen(onOpen: (String) -> Unit, incoming: Uri? = null, onIncomingHandle
     val importError by vm.importError.collectAsState()
     val importWarnings by vm.importWarnings.collectAsState()
     val interrupted by vm.interrupted.collectAsState()
+    val sampleProjectId = AppSettings.sampleProjectId
     var tab by rememberSaveable { mutableStateOf(HomeTab.PROJECTS) }
     var showNew by remember { mutableStateOf(false) }
     var exportId by remember { mutableStateOf<String?>(null) }
@@ -319,6 +364,8 @@ fun HomeScreen(onOpen: (String) -> Unit, incoming: Uri? = null, onIncomingHandle
                 HomeTab.PROJECTS -> ProjectsTab(
                     projects = projects,
                     loaded = loaded,
+                    sampleProjectId = sampleProjectId,
+                    onOpenSample = { vm.openSample(onOpen) },
                     onNew = { showNew = true },
                     onImport = { importLauncher.launch(arrayOf("*/*")) },
                     onOpen = onOpen,
@@ -452,6 +499,8 @@ private fun Brand() {
 private fun ProjectsTab(
     projects: List<ProjectSummary>,
     loaded: Boolean,
+    sampleProjectId: String?,
+    onOpenSample: () -> Unit,
     onNew: () -> Unit,
     onImport: () -> Unit,
     onOpen: (String) -> Unit,
@@ -473,6 +522,14 @@ private fun ProjectsTab(
                 PrimaryButton(stringResource(R.string.new_project), onNew, Modifier.fillMaxWidth(), icon = Icons.Filled.Add)
                 Spacer(Modifier.height(10.dp))
                 SecondaryButton(stringResource(R.string.open_knsproj), onImport, Modifier.fillMaxWidth(), icon = Icons.Outlined.FolderOpen, pill = true)
+                if (sampleProjectId != null) {
+                    // The bundled example edit, installed once by HomeViewModel. Opening it duplicates it first,
+                    // so the original stays pristine for the next newcomer.
+                    Spacer(Modifier.height(10.dp))
+                    SecondaryButton(stringResource(R.string.sample_project_open), onOpenSample, Modifier.fillMaxWidth(), icon = Lucide.Sparkles, pill = true)
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.sample_project_hint), color = KColors.TextSecondary, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                }
                 Spacer(Modifier.height(18.dp))
                 OverlineLabel(stringResource(R.string.your_projects))
             }

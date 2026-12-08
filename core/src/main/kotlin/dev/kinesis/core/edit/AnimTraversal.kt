@@ -62,7 +62,12 @@ fun Layer.mapAnimatables(m: AnimMapper): Layer {
         audio = audio?.let { it.copy(volume = f(it.volume)) },
         object3d = object3d?.let { it.copy(size = f(it.size), material = mat(it.material)) },
         model3d = model3d?.let { it.copy(size = f(it.size), material = it.material?.let(::mat)) },
-        camera = camera?.let { it.copy(position = it.position?.let(::v3), target = v3(it.target), fov = f(it.fov)) },
+        camera = camera?.let {
+            it.copy(
+                position = it.position?.let(::v3), target = v3(it.target), rotation = v3(it.rotation), fov = f(it.fov),
+                dof = it.dof?.let { d -> d.copy(focusDistance = f(d.focusDistance), range = f(d.range), blur = f(d.blur)) },
+            )
+        },
         light = light?.let {
             it.copy(color = c(it.color), intensity = f(it.intensity), position = v3(it.position), target = v3(it.target), radius = f(it.radius))
         },

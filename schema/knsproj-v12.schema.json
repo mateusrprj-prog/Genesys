@@ -1177,6 +1177,179 @@
           "type": "object",
           "properties": {
             "type": {
+              "const": "liftGammaGain"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "lift": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "liftR": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "liftG": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "liftB": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "gamma": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "gammaR": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "gammaG": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "gammaB": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "gain": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "gainR": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "gainG": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "gainB": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Lift, Gamma & Gain (Color & light). Lifts the blacks, adjusts gamma and gain — master and per RGB channel, like the Lift/Gamma/Gain of colour correctors."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "spectralGlow"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "threshold": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "softness": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "radius": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "intensity": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "dispersion": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "color": {
+              "$ref": "#/$defs/animColor"
+            },
+            "basedOn": {
+              "type": "string",
+              "enum": ["alpha", "color"]
+            },
+            "composite": {
+              "type": "string",
+              "enum": ["above", "behind", "none"]
+            },
+            "operation": {
+              "type": "string",
+              "enum": ["none", "normal", "add", "screen"]
+            },
+            "falloff": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Spectral Glow (Color & light). Multi-pass bloom like Wide Glow, but each scale gets a distinct hue — the glow opens up into a spectrum."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "lut3d"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "lut": {
+              "type": "string",
+              "enum": ["teal-orange", "bleach-bypass", "noir"]
+            },
+            "amount": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "LUT 3D (Color & light). Applies a built-in 3D colour lookup table (.cube) — Teal Orange, Bleach Bypass or Noir — with animatable strength."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "volumetricLight"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "position": {
+              "$ref": "#/$defs/animVec2"
+            },
+            "intensity": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "density": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "decay": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "color": {
+              "$ref": "#/$defs/animColor"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Volumetric Light (Color & light). Procedural light shaft from a point, with animated dust. Fake effect: with no occlusion buffer, the shaft is not blocked by objects."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "anamorphicFlare"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "intensity": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "threshold": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "color": {
+              "$ref": "#/$defs/animColor"
+            },
+            "length": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Anamorphic Flare (Color & light). Horizontal blue streak on the highlights, like an anamorphic lens flare."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
               "const": "blur"
             },
             "enabled": {

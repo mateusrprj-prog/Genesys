@@ -587,6 +587,34 @@ class EditorViewModel(app: Application, val projectId: String) : AndroidViewMode
         updateLayer(layer.id) { dev.kinesis.core.plugin.Presets.apply(preset, it, at) }
     }
 
+    // ------------------------------------------------------------------ camera rigs (Genesys V6)
+
+    /** Applies a camera rig to the active camera layer; the move starts at the playhead. One undo step. */
+    fun applyCameraRig(rig: dev.kinesis.core.plugin.CameraRig) {
+        val id = ensureCameraLayer()
+        val layer = LayerTree.find(current, id) ?: return
+        val at = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(id) { dev.kinesis.core.plugin.CameraRigs.apply(rig, it, at, compHeight = current.composition.height) }
+    }
+
+    // ------------------------------------------------------------------ living manga
+
+    /** Applies a Living Manga preset (breathing, blink, wind) to the selected layer; animations start at the playhead. One undo step. */
+    fun applyLivingMangaPreset(preset: dev.kinesis.core.plugin.LivingMangaPreset) {
+        val layer = selectedLayer() ?: return notify(text(R.string.plugin_select_layer), true)
+        if (!dev.kinesis.core.plugin.LivingMangaPresets.appliesTo(preset, layer)) return notify(text(R.string.plugin_preset_not_here, livingMangaName(preset)), true)
+        val at = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layer.id) { dev.kinesis.core.plugin.LivingMangaPresets.apply(preset, it, at) }
+    }
+
+    /** Localized name of a Living Manga preset (the core preset only carries the English default). */
+    fun livingMangaName(preset: dev.kinesis.core.plugin.LivingMangaPreset): String = text(when (preset.id) {
+        dev.kinesis.core.plugin.LivingMangaPresets.BREATHING.id -> R.string.living_manga_breathing
+        dev.kinesis.core.plugin.LivingMangaPresets.BLINK.id -> R.string.living_manga_blink
+        dev.kinesis.core.plugin.LivingMangaPresets.WIND.id -> R.string.living_manga_wind
+        else -> R.string.living_manga_title
+    })
+
     /**
      * Runs a script command in the isolated plugin process and applies what it returned, after checking it, as one
      * undo step. Errors (including time-outs and crashes of the script) only produce a message.

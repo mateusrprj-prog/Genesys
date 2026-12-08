@@ -136,6 +136,10 @@
     <string name="light_directional">Directional light</string>
     <string name="light_point">Point light</string>
     <string name="line_height">Line height</string>
+    <string name="living_manga_title">Living Manga</string>
+    <string name="living_manga_breathing">Breathing</string>
+    <string name="living_manga_blink">Blink</string>
+    <string name="living_manga_wind">Wind</string>
     <string name="lock">Lock</string>
     <string name="loop">Loop</string>
     <string name="loop_cycle">Cycle</string>
@@ -262,6 +266,8 @@
     <string name="rename">Rename</string>
     <string name="render_error">Preview error: %1$s (tap to dismiss)</string>
     <string name="resolution">Resolution</string>
+    <string name="sample_project_hint">Opens a copy you can edit — the original stays untouched.</string>
+    <string name="sample_project_open">See an example edit</string>
     <string name="samples">Samples</string>
     <string name="section_audio">Audio</string>
     <string name="section_effects">Effects</string>
@@ -367,6 +373,17 @@
     <string name="camera_aim_rotation">Aim by rotation</string>
     <string name="camera_aim_target">Aim at target</string>
     <string name="camera_rotation_hint">Position and rotation are independent. Drag in the viewport to turn the camera in place; pinch to dolly forward and back.</string>
+    <string name="camera_rigs">Camera rigs</string>
+    <string name="camera_rig_dolly_zoom">Dolly zoom</string>
+    <string name="camera_rig_whip_pan">Whip pan</string>
+    <string name="camera_rig_impact_shake">Impact shake</string>
+    <string name="camera_rig_vertigo">Vertigo</string>
+    <string name="camera_rig_tunnel_zoom">Tunnel zoom</string>
+    <string name="camera_rig_orbit">Cinematic orbit</string>
+    <string name="camera_rig_barrel_roll">Barrel roll</string>
+    <string name="camera_rig_rack_focus">Rack focus</string>
+    <string name="camera_rig_push_in">Push-in</string>
+    <string name="camera_rig_pull_out">Pull-out</string>
     <string name="easing_cyclic">Cyclic</string>
     <string name="cyclic_info">cyclic · offset %1$s · %2$s waves</string>
     <string name="cyclic_hint">Top handle: offset = skew (slide it left for a fast rise and slow fall, right for the opposite). Bottom handle: quantity (slide it to add or remove waves).</string>

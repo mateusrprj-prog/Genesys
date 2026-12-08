@@ -952,6 +952,275 @@
       ]
     },
     {
+      "id": "liftGammaGain",
+      "category": "colorLight",
+      "pt": "Lift, Gama e Ganho",
+      "en": "Lift, Gamma & Gain",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "lift",
+          "type": "number",
+          "default": 0,
+          "min": -1,
+          "max": 1
+        },
+        {
+          "name": "liftR",
+          "type": "number",
+          "default": 0,
+          "min": -1,
+          "max": 1
+        },
+        {
+          "name": "liftG",
+          "type": "number",
+          "default": 0,
+          "min": -1,
+          "max": 1
+        },
+        {
+          "name": "liftB",
+          "type": "number",
+          "default": 0,
+          "min": -1,
+          "max": 1
+        },
+        {
+          "name": "gamma",
+          "type": "number",
+          "default": 1,
+          "min": 0.1,
+          "max": 5
+        },
+        {
+          "name": "gammaR",
+          "type": "number",
+          "default": 1,
+          "min": 0.1,
+          "max": 5
+        },
+        {
+          "name": "gammaG",
+          "type": "number",
+          "default": 1,
+          "min": 0.1,
+          "max": 5
+        },
+        {
+          "name": "gammaB",
+          "type": "number",
+          "default": 1,
+          "min": 0.1,
+          "max": 5
+        },
+        {
+          "name": "gain",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 4
+        },
+        {
+          "name": "gainR",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 4
+        },
+        {
+          "name": "gainG",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 4
+        },
+        {
+          "name": "gainB",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 4
+        }
+      ]
+    },
+    {
+      "id": "spectralGlow",
+      "category": "colorLight",
+      "pt": "Brilho espectral",
+      "en": "Spectral Glow",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "threshold",
+          "type": "number",
+          "default": 0.6,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "softness",
+          "type": "number",
+          "default": 0.2,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "radius",
+          "type": "number",
+          "default": 60,
+          "min": 0,
+          "max": 1000
+        },
+        {
+          "name": "intensity",
+          "type": "number",
+          "default": 1.5,
+          "min": 0,
+          "max": 10
+        },
+        {
+          "name": "dispersion",
+          "type": "number",
+          "default": 0.5,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "color",
+          "type": "color",
+          "default": "#FFFFFF"
+        },
+        {
+          "name": "basedOn",
+          "type": "choice",
+          "default": "color",
+          "choices": ["alpha", "color"]
+        },
+        {
+          "name": "composite",
+          "type": "choice",
+          "default": "behind",
+          "choices": ["above", "behind", "none"]
+        },
+        {
+          "name": "operation",
+          "type": "choice",
+          "default": "add",
+          "choices": ["none", "normal", "add", "screen"]
+        },
+        {
+          "name": "falloff",
+          "type": "number",
+          "default": 0.5,
+          "min": 0,
+          "max": 1
+        }
+      ]
+    },
+    {
+      "id": "lut3d",
+      "category": "colorLight",
+      "pt": "LUT 3D",
+      "en": "LUT 3D",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "lut",
+          "type": "choice",
+          "default": "teal-orange",
+          "choices": ["teal-orange", "bleach-bypass", "noir"]
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 1
+        }
+      ]
+    },
+    {
+      "id": "volumetricLight",
+      "category": "colorLight",
+      "pt": "Luz volumétrica",
+      "en": "Volumetric Light",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "position",
+          "type": "point",
+          "default": [0, 0]
+        },
+        {
+          "name": "intensity",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 5
+        },
+        {
+          "name": "density",
+          "type": "number",
+          "default": 0.5,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "decay",
+          "type": "number",
+          "default": 0.85,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "color",
+          "type": "color",
+          "default": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "id": "anamorphicFlare",
+      "category": "colorLight",
+      "pt": "Flare anamórfico",
+      "en": "Anamorphic Flare",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "intensity",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 4
+        },
+        {
+          "name": "threshold",
+          "type": "number",
+          "default": 0.6,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "color",
+          "type": "color",
+          "default": "#73A6FF"
+        },
+        {
+          "name": "length",
+          "type": "number",
+          "default": 200,
+          "min": 0,
+          "max": 2000
+        }
+      ]
+    },
+    {
       "id": "blur",
       "category": "blurSharpen",
       "pt": "Desfoque gaussiano",

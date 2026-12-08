@@ -136,6 +136,10 @@
     <string name="light_directional">Luz direcional</string>
     <string name="light_point">Luz pontual</string>
     <string name="line_height">Entrelinha</string>
+    <string name="living_manga_title">Manga vivo</string>
+    <string name="living_manga_breathing">Respiração</string>
+    <string name="living_manga_blink">Piscada</string>
+    <string name="living_manga_wind">Vento</string>
     <string name="lock">Travar</string>
     <string name="loop">Repetir</string>
     <string name="loop_cycle">Ciclo</string>
@@ -262,6 +266,8 @@
     <string name="rename">Renomear</string>
     <string name="render_error">Erro no preview: %1$s (toque para fechar)</string>
     <string name="resolution">Resolução</string>
+    <string name="sample_project_hint">Abre uma cópia que você pode editar — o original fica intacto.</string>
+    <string name="sample_project_open">Ver um exemplo de edit</string>
     <string name="samples">Amostras</string>
     <string name="section_audio">Áudio</string>
     <string name="section_effects">Efeitos</string>
@@ -367,6 +373,17 @@
     <string name="camera_aim_rotation">Apontar por rotação</string>
     <string name="camera_aim_target">Apontar para o alvo</string>
     <string name="camera_rotation_hint">Posição e rotação são independentes. Arraste no viewport para girar a câmera sem mover a posição; use pinça para avançar e recuar.</string>
+    <string name="camera_rigs">Movimentos de câmera</string>
+    <string name="camera_rig_dolly_zoom">Dolly zoom</string>
+    <string name="camera_rig_whip_pan">Chicote</string>
+    <string name="camera_rig_impact_shake">Tremor de impacto</string>
+    <string name="camera_rig_vertigo">Vertigem</string>
+    <string name="camera_rig_tunnel_zoom">Zoom túnel</string>
+    <string name="camera_rig_orbit">Órbita cinematográfica</string>
+    <string name="camera_rig_barrel_roll">Giro de barril</string>
+    <string name="camera_rig_rack_focus">Troca de foco</string>
+    <string name="camera_rig_push_in">Aproximação</string>
+    <string name="camera_rig_pull_out">Afastamento</string>
     <string name="easing_cyclic">Cíclico</string>
     <string name="cyclic_info">cíclico · offset %1$s · %2$s ondas</string>
     <string name="cyclic_hint">Alça superior: offset = assimetria (deslize para a esquerda: sobe rápido e desce devagar; para a direita: o contrário). Alça inferior: quantidade (deslize para ter mais ou menos ondas).</string>

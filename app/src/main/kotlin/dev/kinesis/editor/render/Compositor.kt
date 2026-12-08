@@ -58,6 +58,8 @@ class RenderResources(assets: AssetManager, val files: AssetFiles, proxies: (Str
     val slices = SliceCache()
     /** Glyph strips of the Pixel Encoder effect (built once per character set). */
     val glyphs = GlyphAtlas()
+    /** Built-in 3D LUTs (.cube) of the lut3d effect (parsed on first use, see [LutTextures]). */
+    val luts = LutTextures(assets)
     @Volatile var sliceDegraded = false
     @Volatile var sliceProgress = false
     val environments = EnvironmentMaps(files, min(4096, Gl.maxTextureSize()))
@@ -84,6 +86,7 @@ class RenderResources(assets: AssetManager, val files: AssetFiles, proxies: (Str
         meshes.release()
         slices.clear()
         glyphs.release()
+        luts.release()
         quad.release()
         shaders.release()
     }
@@ -942,10 +945,12 @@ class Compositor(private val res: RenderResources) {
                     }
                     "sharpen" -> sharpen(cur, e, ctx)
                     "deepGlow" -> deepGlow(cur, e, ctx)
+                    "spectralGlow" -> spectralGlow(cur, e, ctx)
                     "glass" -> glass(cur, e, ctx, ctx.backdrop ?: below)
                     "echo" -> echo(cur, e, ctx)
                     "timeSlice" -> timeSlice(cur, e, slices++, ctx)
                     "pixelEncoder" -> pixelEncoder(cur, e, spec, ctx)
+                    "lut3d" -> lut3d(cur, e, spec, ctx)
                     "copyBackground" -> copyBackground(cur, e, spec, ctx, ctx.backdrop ?: below)
                     "posterizeTime", "depthMap" -> cur // handled by scene evaluation / 3D drawing
                     else -> when {
@@ -1014,6 +1019,21 @@ class Compositor(private val res: RenderResources) {
             bindTexture2D(1, atlas)
             p.set1i("u_atlas", 1)
             p.set1i("u_atlasLevels", res.glyphs.levels(charset))
+        }
+    }
+
+    /** LUT 3D: the generic uniforms plus the HALD texture of the chosen built-in .cube on texture unit 1. */
+    private fun lut3d(src: RenderTarget, e: ResolvedEffect, spec: EffectSpec, ctx: Ctx): RenderTarget {
+        val name = e.choice("lut")
+        val texture = res.luts.texture(name)
+        if (texture == 0) return src // unknown LUT: pass the layer through
+        return pass("fx/lut3d.frag", src) { p ->
+            setEffectUniforms(p, spec, e, ctx)
+            bindTexture2D(1, texture)
+            p.set1i("u_lut", 1)
+            p.set1i("u_lutSize", res.luts.size(name))
+            res.luts.domainMin(name).let { p.set3f("u_domainMin", it[0], it[1], it[2]) }
+            res.luts.domainMax(name).let { p.set3f("u_domainMax", it[0], it[1], it[2]) }
         }
     }
 
@@ -1086,6 +1106,43 @@ class Compositor(private val res: RenderResources) {
             p.set3f("u_weights", w[0], w[1], w[2])
             p.set1f("u_intensity", e.f("intensity"))
             p.set4f("u_color", color.r, color.g, color.b, color.a)
+        }
+        res.pool.release(b1)
+        b2?.let(res.pool::release)
+        res.pool.release(b3)
+        return r
+    }
+
+    /** Spectral Glow: bloom like deepGlow, but each blur scale gets its own hue (see spectralGlowCombine.frag). */
+    private fun spectralGlow(cur: RenderTarget, e: ResolvedEffect, ctx: Ctx): RenderTarget {
+        val basedOn = if (e.choice("basedOn") == "alpha") 0 else 1
+        val bright = pass("fx/spectralThreshold.frag", copy(cur)) { p ->
+            setCommon(p, e, ctx)
+            p.set1f("u_threshold", e.f("threshold"))
+            p.set1f("u_softness", e.f("softness"))
+            p.set1i("u_basedOn", basedOn)
+        }
+        val radius = e.f("radius")
+        val b1 = blur(copy(bright), radius * 0.15f, ctx)
+        val b2 = if (ctx.settings.preview) null else blur(copy(bright), radius * 0.45f, ctx)
+        val b3 = blur(bright, radius, ctx)
+        val falloff = e.f("falloff")
+        var w = floatArrayOf(1f, if (b2 != null) 1f - falloff * 0.5f else 0f, 1f - falloff * 0.8f)
+        w = w.map { it / w.sum() }.toFloatArray()
+        val color = e.color("color")
+        val operation = when (e.choice("operation")) { "normal" -> 1; "add" -> 2; "screen" -> 3; else -> 0 }
+        val composite = when (e.choice("composite")) { "above" -> 0; "behind" -> 1; else -> 2 }
+        val r = pass("fx/spectralGlowCombine.frag", cur) { p ->
+            setCommon(p, e, ctx)
+            bindTexture2D(1, b1.texture); p.set1i("u_blur1", 1)
+            bindTexture2D(2, (b2 ?: b1).texture); p.set1i("u_blur2", 2)
+            bindTexture2D(3, b3.texture); p.set1i("u_blur3", 3)
+            p.set3f("u_weights", w[0], w[1], w[2])
+            p.set1f("u_intensity", e.f("intensity"))
+            p.set4f("u_color", color.r, color.g, color.b, color.a)
+            p.set1f("u_dispersion", e.f("dispersion"))
+            p.set1i("u_operation", operation)
+            p.set1i("u_composite", composite)
         }
         res.pool.release(b1)
         b2?.let(res.pool::release)

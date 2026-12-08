@@ -47,6 +47,7 @@ object AppSettings {
     private const val USE_PROXIES = "use_proxies"
     private const val AUTO_KEYFRAME = "auto_keyframe"
     private const val SHOW_LAYER_NAMES = "show_layer_names"
+    private const val SAMPLE_PROJECT = "sample_project_id"
 
     var themeMode by mutableStateOf(ThemeMode.DARK)
         private set
@@ -83,6 +84,14 @@ object AppSettings {
     var showLayerNames by mutableStateOf(true)
         private set
 
+    /**
+     * Id of the bundled example edit once installed (null until then). The example is installed once from
+     * `assets/sample/exemplo.knsproj` by HomeViewModel; null also means "not installed yet or install failed",
+     * so the home card hides itself instead of pointing at nothing.
+     */
+    var sampleProjectId by mutableStateOf<String?>(null)
+        private set
+
     private var loaded = false
 
     fun init(context: Context) {
@@ -99,6 +108,12 @@ object AppSettings {
         useProxies = p.getBoolean(USE_PROXIES, true)
         autoKeyframe = p.getBoolean(AUTO_KEYFRAME, false)
         showLayerNames = p.getBoolean(SHOW_LAYER_NAMES, true)
+        sampleProjectId = p.getString(SAMPLE_PROJECT, null)
+    }
+
+    fun setSampleProjectId(context: Context, id: String?) {
+        sampleProjectId = id
+        prefs(context).edit().putString(SAMPLE_PROJECT, id).apply()
     }
 
     fun setShowLayerNames(context: Context, on: Boolean) {

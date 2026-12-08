@@ -12,6 +12,7 @@ import dev.kinesis.core.model.Primitive
 import dev.kinesis.core.model.ShapeKind
 import dev.kinesis.core.model.TextAnimatorType
 import dev.kinesis.core.model.TransitionType
+import dev.kinesis.core.plugin.CameraRig
 import dev.kinesis.editor.R
 
 /** String resource for a property label key (see LayerProps). */
@@ -119,6 +120,19 @@ fun lightKindRes(k: LightKind): Int = when (k) {
     LightKind.AMBIENT -> R.string.light_ambient
     LightKind.DIRECTIONAL -> R.string.light_directional
     LightKind.POINT -> R.string.light_point
+}
+
+fun cameraRigRes(rig: CameraRig): Int = when (rig) {
+    CameraRig.DOLLY_ZOOM -> R.string.camera_rig_dolly_zoom
+    CameraRig.WHIP_PAN -> R.string.camera_rig_whip_pan
+    CameraRig.IMPACT_SHAKE -> R.string.camera_rig_impact_shake
+    CameraRig.VERTIGO -> R.string.camera_rig_vertigo
+    CameraRig.TUNNEL_ZOOM -> R.string.camera_rig_tunnel_zoom
+    CameraRig.ORBIT -> R.string.camera_rig_orbit
+    CameraRig.BARREL_ROLL -> R.string.camera_rig_barrel_roll
+    CameraRig.RACK_FOCUS -> R.string.camera_rig_rack_focus
+    CameraRig.PUSH_IN -> R.string.camera_rig_push_in
+    CameraRig.PULL_OUT -> R.string.camera_rig_pull_out
 }
 
 fun blendRes(b: BlendMode): Int = when (b) {

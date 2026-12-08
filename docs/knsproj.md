@@ -684,6 +684,39 @@ Tabela completa (gerada a partir do registro de efeitos do core):
 |  |  | `spread` | `0.6` | 0..1 % |
 |  |  | `speed` | `0.2` | 0..2 |
 |  |  | `animate` | `true` | `true`/`false` (estático) |
+| `liftGammaGain` (Lift, Gama e Ganho) | Cor e luz | `lift` | `0` | -1..1 |
+|  |  | `liftR` | `0` | -1..1 |
+|  |  | `liftG` | `0` | -1..1 |
+|  |  | `liftB` | `0` | -1..1 |
+|  |  | `gamma` | `1` | 0.1..5 × |
+|  |  | `gammaR` | `1` | 0.1..5 × |
+|  |  | `gammaG` | `1` | 0.1..5 × |
+|  |  | `gammaB` | `1` | 0.1..5 × |
+|  |  | `gain` | `1` | 0..4 × |
+|  |  | `gainR` | `1` | 0..4 × |
+|  |  | `gainG` | `1` | 0..4 × |
+|  |  | `gainB` | `1` | 0..4 × |
+| `spectralGlow` (Brilho espectral) | Cor e luz | `threshold` | `0.6` | 0..1 % |
+|  |  | `softness` | `0.2` | 0..1 % |
+|  |  | `radius` | `60` | 0..1000 px |
+|  |  | `intensity` | `1.5` | 0..10 × |
+|  |  | `dispersion` | `0.5` | 0..1 % |
+|  |  | `color` | `#FFFFFF` | cor |
+|  |  | `basedOn` | `"color"` | `alpha`, `color` (estático) |
+|  |  | `composite` | `"behind"` | `above`, `behind`, `none` (estático) |
+|  |  | `operation` | `"add"` | `none`, `normal`, `add`, `screen` (estático) |
+|  |  | `falloff` | `0.5` | 0..1 % |
+| `lut3d` (LUT 3D) | Cor e luz | `lut` | `"teal-orange"` | `teal-orange`, `bleach-bypass`, `noir` (estático) |
+|  |  | `amount` | `1` | 0..1 % |
+| `volumetricLight` (Luz volumétrica) | Cor e luz | `position` | `[0, 0]` | `[x, y]` px relativos à origem da camada |
+|  |  | `intensity` | `1` | 0..5 × |
+|  |  | `density` | `0.5` | 0..1 % |
+|  |  | `decay` | `0.85` | 0..1 % |
+|  |  | `color` | `#FFFFFF` | cor |
+| `anamorphicFlare` (Flare anamórfico) | Cor e luz | `intensity` | `1` | 0..4 × |
+|  |  | `threshold` | `0.6` | 0..1 % |
+|  |  | `color` | `#73A6FF` | cor |
+|  |  | `length` | `200` | 0..2000 px |
 | `blur` (Desfoque gaussiano) | Desfoque e nitidez | `radius` | `12` | 0..500 px |
 | `sharpen` (Nitidez) | Desfoque e nitidez | `amount` | `0.5` | 0..5 × |
 |  |  | `radius` | `1.5` | 0.5..20 px |

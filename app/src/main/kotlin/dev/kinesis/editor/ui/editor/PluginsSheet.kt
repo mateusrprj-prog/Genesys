@@ -142,7 +142,16 @@ fun PluginsSheet(vm: EditorViewModel, project: KnsProject, selection: String?, o
                     }
                 }
             }
-            if (presets.isNotEmpty() && layer == null) {
+            // Living Manga (built-in): breathing, blink and wind as plain keyframes on the selected layer.
+            item { OverlineLabel(stringResource(R.string.living_manga_title)) }
+            item {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    dev.kinesis.core.plugin.LivingMangaPresets.ALL.forEach { preset ->
+                        PillChip(vm.livingMangaName(preset), false, { vm.applyLivingMangaPreset(preset) }, enabled = layer != null && dev.kinesis.core.plugin.LivingMangaPresets.appliesTo(preset, layer))
+                    }
+                }
+            }
+            if (layer == null) {
                 item { Text(stringResource(R.string.plugin_select_layer), color = KColors.TextSecondary, style = MaterialTheme.typography.bodySmall) }
             }
             if (presets.isEmpty() && commands.isEmpty() && !ttsAvailable) {

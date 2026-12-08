@@ -9,6 +9,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Brush
 import dev.kinesis.core.model.DepthOfField
+import dev.kinesis.core.plugin.CameraRig
 import dev.kinesis.core.model.Shading
 import dev.kinesis.core.model.Text3D
 import dev.kinesis.core.scene.SceneEvaluator
@@ -583,6 +585,7 @@ internal fun ContentControls(vm: EditorViewModel, project: KnsProject, layer: La
                         }
                     }) { Text(stringResource(R.string.focus_on_target)) }
                 }
+                CameraRigsRow(vm)
             }
             LayerType.LIGHT -> {
                 val l = layer.light ?: return@Column
@@ -600,6 +603,20 @@ internal fun ContentControls(vm: EditorViewModel, project: KnsProject, layer: La
                 SectionTitle(stringResource(R.string.layer_group))
                 SmallLabel(stringResource(R.string.group_children, layer.layers.size))
                 OutlinedButton(onClick = { vm.ungroup(id) }) { Text(stringResource(R.string.ungroup)) }
+            }
+        }
+    }
+}
+
+/** Camera moves that write keyframes onto the active camera, starting at the playhead. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun CameraRigsRow(vm: EditorViewModel) {
+    SmallLabel(stringResource(R.string.camera_rigs))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        CameraRig.entries.forEach { rig ->
+            OutlinedButton(onClick = { vm.applyCameraRig(rig) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)) {
+                Text(stringResource(cameraRigRes(rig)))
             }
         }
     }
