@@ -1,6 +1,8 @@
 package dev.kinesis.editor.ui.editor
 
 import dev.kinesis.editor.ui.settings.AppSettings
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -918,9 +920,35 @@ class EditorViewModel(app: Application, val projectId: String) : AndroidViewMode
     var easingClipboard by mutableStateOf<Easing?>(null)
         private set
 
+    /** Whether there is a copied curve to paste (the curve editor's Paste button reads this). */
+    val canPasteEasing: State<Boolean> = derivedStateOf { easingClipboard != null }
+
     fun copyEasing(easing: Easing) {
         easingClipboard = easing
         notify(text(R.string.curve_copied))
+    }
+
+    /**
+     * Copies the easing of the segment that starts at [index] of [prop] on [layerId] — the keyframe the
+     * curve editor is open on — so it can be pasted onto other keyframes, properties or layers. The
+     * clipboard lives in memory while the editor is open; it is the same clipboard the curve editor's
+     * Copy/Paste buttons use.
+     */
+    fun copySelectedEasing(layerId: String, prop: AnimProp<*>, index: Int) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val easing = prop.get(layer).keyframes.getOrNull(index)?.easing ?: return
+        copyEasing(easing)
+    }
+
+    /**
+     * Pastes the copied curve onto the given keyframe segments of [prop] on [layerId] — across keyframes
+     * and across layers, since the clipboard is shared. One undo step; silent when nothing was copied.
+     * Out-of-range indices are ignored ([KeyframeOps.setEasing] is a no-op for them).
+     */
+    fun pasteEasingToSelection(layerId: String, prop: AnimProp<*>, indices: Collection<Int>, coalesceKey: String? = null) {
+        val easing = easingClipboard ?: return
+        if (indices.isEmpty()) return
+        updateLayer(layerId, coalesceKey) { l -> indices.fold(l) { acc, i -> prop.setEasing(acc, i, easing) } }
     }
 
     /** Copied keyframes (see [KeyframeClipboard]). */

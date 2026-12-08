@@ -94,7 +94,12 @@ fun CircleButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier
     }
 }
 
-/** Back, the project name (edited in place), project settings and export. */
+/**
+ * Back, the project name (edited in place), project settings and export.
+ *
+ * While a layer is selected the title shows that layer's full name instead of the project's: tapping it opens the
+ * layer panel, and the X clears the selection. The Export button is always visible, selected layer or not.
+ */
 @Composable
 fun EditorTopBar(
     title: String,
@@ -102,6 +107,12 @@ fun EditorTopBar(
     onRename: (String) -> Unit,
     onSettings: () -> Unit,
     onExport: () -> Unit,
+    /** Full display name of the selected layer ([layerDisplayName]), or null when nothing is selected. */
+    selectedLayerName: String? = null,
+    /** Opens the layer panel for the selected layer. */
+    onLayerNameClick: (() -> Unit)? = null,
+    /** Clears the selection (back to the project name). */
+    onDeselectLayer: (() -> Unit)? = null,
 ) {
     var text by remember(title) { mutableStateOf(title) }
     var focused by remember { mutableStateOf(false) }
@@ -111,30 +122,59 @@ fun EditorTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircleButton(Lucide.ArrowLeft, stringResource(R.string.close), onClose)
-        val label = stringResource(R.string.edit_title)
-        BasicTextField(
-            value = text,
-            onValueChange = { text = it.take(80) },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.titleMedium.copy(color = KColors.TextPrimary),
-            cursorBrush = SolidColor(KColors.Primary),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-            modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
-                .semantics { contentDescription = label }
-                .onFocusChanged { f ->
-                    // Saved when the field loses focus (done, back or a tap elsewhere).
-                    if (focused && !f.isFocused && text != title) onRename(text)
-                    focused = f.isFocused
-                },
-            decorationBox = { inner ->
-                Column {
-                    inner()
-                    Spacer(Modifier.height(4.dp))
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(if (focused) KColors.Primary else KColors.Line))
+        if (selectedLayerName != null) {
+            // The selected layer, named in full: a tap opens its panel (the sliders mark it as the way in), the X
+            // drops the selection. A long name is cut in the middle ([middleEllipsize]), never at the start, and
+            // the Export button is never pushed out.
+            Row(
+                Modifier.weight(1f).padding(horizontal = 8.dp).height(40.dp).clip(KShapes.Pill).background(KColors.SurfaceAlt)
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.tab_properties)) { onLayerNameClick?.invoke() }
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Tune, null, tint = KColors.Accent, modifier = Modifier.size(18.dp))
+                Text(
+                    middleEllipsize(selectedLayerName, 20), style = MaterialTheme.typography.titleMedium, color = KColors.TextPrimary,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                )
+                if (onDeselectLayer != null) {
+                    val deselect = stringResource(R.string.deselect)
+                    Box(
+                        Modifier.size(32.dp).clip(CircleShape)
+                            .clickable(role = Role.Button, onClickLabel = deselect, onClick = onDeselectLayer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Outlined.Close, deselect, tint = KColors.TextSecondary, modifier = Modifier.size(18.dp))
+                    }
                 }
-            },
-        )
+            }
+        } else {
+            val label = stringResource(R.string.edit_title)
+            BasicTextField(
+                value = text,
+                onValueChange = { text = it.take(80) },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.titleMedium.copy(color = KColors.TextPrimary),
+                cursorBrush = SolidColor(KColors.Primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                    .semantics { contentDescription = label }
+                    .onFocusChanged { f ->
+                        // Saved when the field loses focus (done, back or a tap elsewhere).
+                        if (focused && !f.isFocused && text != title) onRename(text)
+                        focused = f.isFocused
+                    },
+                decorationBox = { inner ->
+                    Column {
+                        inner()
+                        Spacer(Modifier.height(4.dp))
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(if (focused) KColors.Primary else KColors.Line))
+                    }
+                },
+            )
+        }
         CircleButton(Lucide.Settings, stringResource(R.string.settings), onSettings)
         Box(
             Modifier.heightIn(min = KDims.MinTouch).clickable(role = Role.Button, onClick = onExport),
@@ -219,7 +259,13 @@ fun TransportBar(
     }
 }
 
-/** Shortcuts to add a shape, media, sound, text or an element, and the round "+" that opens the whole add menu. */
+/**
+ * The one bottom bar: shortcuts to add a shape, media, sound, text, an element, captions or a preset, and the round
+ * "+" that opens the whole add menu. It never changes with the selection (the layer's own actions live in the layer
+ * panel instead), and every item is visible at once: the cells size to their labels and share the leftover space
+ * instead of splitting the bar equally, so nothing scrolls away. Measured on the 1220 px Poco: the seven labels need
+ * about 300 dp of the ~359 dp the pill has next to the "+" (48 dp minimum touch width each), so all seven fit.
+ */
 @Composable
 fun ShortcutBar(
     onShape: () -> Unit,
@@ -227,6 +273,8 @@ fun ShortcutBar(
     onAudio: () -> Unit,
     onText: () -> Unit,
     onElement: () -> Unit,
+    onCaptions: () -> Unit,
+    onPresets: () -> Unit,
     onAdd: () -> Unit,
 ) {
     Row(
@@ -236,12 +284,15 @@ fun ShortcutBar(
         Row(
             Modifier.weight(1f).fillMaxHeight().clip(KShapes.Pill).background(KColors.SurfaceAlt).testTag("tool-bar"),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            ShortcutItem(Lucide.Shapes, R.string.shortcut_shape, onShape, Modifier.weight(1f))
-            ShortcutItem(Lucide.Image, R.string.tool_media, onMedia, Modifier.weight(1f))
-            ShortcutItem(Lucide.Music, R.string.tool_audio, onAudio, Modifier.weight(1f))
-            ShortcutItem(Lucide.Type, R.string.tool_text, onText, Modifier.weight(1f))
-            ShortcutItem(Lucide.Component, R.string.shortcut_element, onElement, Modifier.weight(1f))
+            ShortcutItem(Lucide.Shapes, R.string.shortcut_shape, onShape)
+            ShortcutItem(Lucide.Image, R.string.tool_media, onMedia)
+            ShortcutItem(Lucide.Music, R.string.tool_audio, onAudio)
+            ShortcutItem(Lucide.Type, R.string.tool_text, onText)
+            ShortcutItem(Lucide.Component, R.string.shortcut_element, onElement)
+            ShortcutItem(Lucide.Captions, R.string.captions_short, onCaptions)
+            ShortcutItem(Lucide.Sparkles, R.string.nav_presets, onPresets)
         }
         Spacer(Modifier.width(8.dp))
         val add = stringResource(R.string.add)
@@ -256,9 +307,9 @@ fun ShortcutBar(
 }
 
 @Composable
-private fun ShortcutItem(icon: ImageVector, label: Int, onClick: () -> Unit, modifier: Modifier) {
+private fun ShortcutItem(icon: ImageVector, label: Int, onClick: () -> Unit) {
     Column(
-        modifier.fillMaxHeight().clip(KShapes.Pill).clickable(role = Role.Button, onClick = onClick),
+        Modifier.widthIn(min = 44.dp).fillMaxHeight().clip(KShapes.Pill).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

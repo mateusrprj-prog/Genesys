@@ -96,7 +96,6 @@ import dev.kinesis.core.model.FillSpec
 import dev.kinesis.core.edit.KeyframeNav
 import dev.kinesis.core.edit.Markers
 import dev.kinesis.core.model.LayerTree
-import dev.kinesis.core.model.LayerType
 import dev.kinesis.core.model.PathPoint
 import dev.kinesis.core.model.PathSpec
 import dev.kinesis.core.model.ShapeKind
@@ -144,7 +143,6 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
     val mediaRevision by vm.mediaRevision.collectAsState()
     val busy by vm.busy.collectAsState()
     val exportState by vm.exportState.collectAsState()
-    val loop by vm.loopPlayback.collectAsState()
 
     var showLayers by remember { mutableStateOf(false) }
     var showProps by remember { mutableStateOf(false) }
@@ -303,17 +301,23 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
                 onRename = { vm.rename(it.ifBlank { project.meta.title }) },
                 onSettings = { vm.pause(); showSettings = true },
                 onExport = { vm.pause(); showExport = true },
+                // While a layer is selected the top shows its full name (Export stays visible); tapping the name
+                // opens the layer panel, the X clears the selection.
+                selectedLayerName = selectedLayer?.let { layerDisplayName(it) },
+                onLayerNameClick = { vm.pause(); propsFocus = null; propsDocked = true },
+                onDeselectLayer = { propsDocked = false; vm.select(null) },
             )
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = KColors.Primary)
 
             // Preview and timeline share the space between the bars; the handle between them moves the split.
             var splitPx by remember { mutableStateOf(1f) }
             val density = androidx.compose.ui.platform.LocalDensity.current
-            // The timeline keeps room for at least four layers; the preview keeps a usable minimum too.
+            // The timeline keeps room for at least four layers; the preview keeps a usable minimum too (180 dp: a
+            // 9:16 preview must stay legible even with the layer panel docked).
             val fixedPx = with(density) { (SPLIT_HANDLE_HEIGHT + TRANSPORT_BAR_HEIGHT + 2.dp).toPx() }
             val sharedPx = (splitPx - fixedPx).coerceAtLeast(1f)
             val maxShare = (1f - with(density) { TIMELINE_MIN_HEIGHT.toPx() } / sharedPx).coerceIn(0.05f, 0.95f)
-            val minShare = (with(density) { 120.dp.toPx() } / sharedPx).coerceIn(0.05f, maxShare)
+            val minShare = (with(density) { 180.dp.toPx() } / sharedPx).coerceIn(0.05f, maxShare)
             val share = previewShare.coerceIn(minShare, maxShare)
             Column(Modifier.weight(1f).fillMaxWidth().onSizeChanged { splitPx = it.height.toFloat().coerceAtLeast(1f) }) {
                 Box(Modifier.weight(if (fullscreen) 1f else share).fillMaxWidth()) {
@@ -353,7 +357,17 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
                     Timeline(
                         vm, project, time, playing, selection, multi,
                         onEditMarker = { editingMarker = it },
-                        onClipTap = { id -> vm.select(id); propsFocus = null; propsDocked = true },
+                        // The first tap only selects: the preview keeps its size. A second tap on the clip that is
+                        // already selected opens the layer panel (same as tapping its name in the top bar).
+                        onClipTap = { id ->
+                            if (selection == id) {
+                                propsFocus = null
+                                propsDocked = true
+                            } else {
+                                vm.select(id)
+                                propsFocus = null
+                            }
+                        },
                         onEmptyTap = { propsDocked = false; vm.select(null) },
                         onOpenLayers = { vm.pause(); showLayers = true },
                         modifier = Modifier.weight(1f - share).fillMaxWidth().background(KColors.Bar),
@@ -363,55 +377,36 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
 
             if (!fullscreen) {
                 PanelDivider()
-                if (selectedLayer != null) {
-                    // While the layer editor is open it has its own actions (keyframe on its rail, split in its grid).
-                    if (!propsDocked) SelectionActions(
-                        propertiesOpen = propsDocked,
-                        onProperties = { vm.pause(); propsFocus = null; propsDocked = !propsDocked },
-                        onEffects = if (selectedLayer.type.isVisual) ({ vm.pause(); showEffects = true }) else null,
-                        hasKeyframeHere = vm.hasKeyframeAtPlayhead(project, time),
-                        onAddKeyframe = { vm.toggleKeyframeAtPlayhead() },
-                        onSplit = { vm.splitSelected() },
-                        onGroup = { vm.groupSelection() },
-                        onDelete = { vm.deleteSelection() },
-                        loop = loop,
-                        onLoop = { vm.loopPlayback.value = !loop },
-                        onAudio = if (selectedLayer.media != null) ({ showAudio = true }) else null,
-                        onExtractAudio = if (vm.canExtractAudio(selectedLayer)) ({ vm.extractAudio(selectedLayer.id) }) else null,
-                        onRemoveBackground = if (vm.canRemoveBackground(selectedLayer)) ({ vm.removeBackground(selectedLayer.id) }) else null,
-                        onStabilize = if (vm.canStabilize(selectedLayer)) ({ stabilizeTarget = selectedLayer.id }) else null,
-                        onCutoutBrush = if (vm.canCutoutBrush(selectedLayer)) ({
-                            vm.pause()
-                            rotoRequest = vm.rotoRequest(selectedLayer.id) ?: run { vm.notifyUser(context.getString(R.string.roto_open_failed), true); null }
-                        }) else null,
-                        onRealCamera = if (selectedLayer.type == LayerType.CAMERA && vm.realCamera.available) ({ vm.pause(); showRealCamera = true }) else null,
-                        onClose = { vm.select(null) },
-                    )
-                    if (propsDocked) {
-                        // The properties take the place of the shortcut bar while a layer is selected.
-                        Column(Modifier.fillMaxWidth().height(boxMaxHeight * 0.36f).background(KColors.Sheet)) {
-                            PropertiesPanel(
-                                vm, project, time, selection,
-                                onEditCurve = { curveTarget = it },
-                                onPickTexture = { id -> textureTarget = id; pickTexture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                                onPickFont = { pickFont.launch(arrayOf("font/*", "application/x-font-ttf", "application/x-font-otf", "application/octet-stream", "*/*")) },
-                                modifier = Modifier.weight(1f),
-                                onAddEffect = { showEffects = true },
-                                focusSection = propsFocus,
-                            )
-                            CurveEditors(vm, project, curveTarget, showGraph, onShowGraph = { showGraph = it }, onClose = { curveTarget = null })
-                        }
+                if (propsDocked && selectedLayer != null) {
+                    // The layer panel, opened on demand (second tap on the clip, its name in the top bar, or after
+                    // adding an effect): it docks above the single bottom bar instead of replacing it, and the
+                    // preview is never shrunk just because a layer was selected.
+                    Column(Modifier.fillMaxWidth().height(boxMaxHeight * 0.32f).background(KColors.Sheet)) {
+                        PropertiesPanel(
+                            vm, project, time, selection,
+                            onEditCurve = { curveTarget = it },
+                            onPickTexture = { id -> textureTarget = id; pickTexture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            onPickFont = { pickFont.launch(arrayOf("font/*", "application/x-font-ttf", "application/x-font-otf", "application/octet-stream", "*/*")) },
+                            modifier = Modifier.weight(1f),
+                            onAddEffect = { showEffects = true },
+                            focusSection = propsFocus,
+                        )
+                        CurveEditors(vm, project, curveTarget, showGraph, onShowGraph = { showGraph = it }, onClose = { curveTarget = null })
                     }
-                } else {
-                    ShortcutBar(
-                        onShape = { vm.pause(); addTab = AddTab.SHAPE },
-                        onMedia = { vm.pause(); addTab = AddTab.MEDIA },
-                        onAudio = { vm.pause(); addTab = AddTab.AUDIO },
-                        onText = { vm.pause(); handleAdd(AddAction.TEXT) },
-                        onElement = { vm.pause(); addTab = AddTab.OBJECT },
-                        onAdd = { vm.pause(); addTab = AddTab.SHAPE },
-                    )
+                    PanelDivider()
                 }
+                // One bottom bar, always the same: adding (shape, media, audio, text, element, captions, presets)
+                // and the "+" for the whole add menu. The selected layer's own actions live in its panel.
+                ShortcutBar(
+                    onShape = { vm.pause(); addTab = AddTab.SHAPE },
+                    onMedia = { vm.pause(); addTab = AddTab.MEDIA },
+                    onAudio = { vm.pause(); addTab = AddTab.AUDIO },
+                    onText = { vm.pause(); handleAdd(AddAction.TEXT) },
+                    onElement = { vm.pause(); addTab = AddTab.OBJECT },
+                    onCaptions = { vm.pause(); showCaptions = true },
+                    onPresets = { vm.pause(); showPlugins = true },
+                    onAdd = { vm.pause(); addTab = AddTab.SHAPE },
+                )
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = EDITOR_BOTTOM_HEIGHT + 8.dp))
@@ -532,7 +527,9 @@ private fun CurveEditors(vm: EditorViewModel, project: dev.kinesis.core.model.Kn
             onSave = { AppSettings.saveEasing(context, it) },
             onDeleteSaved = { AppSettings.deleteEasing(context, it) },
             clipboard = vm.easingClipboard,
-            onCopy = { vm.copyEasing(it) },
+            onCopy = { vm.copySelectedEasing(layer.id, prop, target.keyIndex) },
+            onPaste = { vm.pasteEasingToSelection(layer.id, prop, listOf(target.keyIndex)) },
+            canPaste = vm.canPasteEasing.value,
             onApplyAll = { vm.setEasingAll(layer.id, prop, it) },
             onGraph = { onShowGraph(true) },
             // One drag is one undo step: the panel applies live per move and closes the run here.

@@ -123,8 +123,8 @@ val TIMELINE_SIDE = 8.dp
 private val ROW_HEIGHT = 48.dp
 private val RULER_HEIGHT = 46.dp
 private val LANE_RADIUS = 10.dp
-/** The fixed column at the left of every row: visibility and the layer's type. */
-private val HEAD_WIDTH = 72.dp
+/** The fixed column at the left of every row: visibility, the layer's type, and its name (cut in the middle when it does not fit). */
+private val HEAD_WIDTH = 152.dp
 /** The ≡ handle at the right end of every lane. */
 private val GRIP_WIDTH = 28.dp
 
@@ -470,14 +470,15 @@ private fun LayerRow(
             .offset { IntOffset(0, dragY.roundToInt()) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Head: visibility, then the type of the layer (a group shows its arrow).
+        // Head: visibility, then the type of the layer (a group shows its arrow), then its name, cut in the middle
+        // when it does not fit ("file_000…59.png" keeps both ends readable instead of "file_00000…").
         Row(
             Modifier.width(HEAD_WIDTH).fillMaxHeight().padding(vertical = 2.dp, horizontal = 2.dp)
                 .clip(RoundedCornerShape(topStart = LANE_RADIUS, bottomStart = LANE_RADIUS))
                 .background(if (selected) KColors.Primary.copy(alpha = 0.22f) else KColors.Lane)
                 .padding(start = (row.depth * 4).coerceAtMost(12).dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             val vis = stringResource(if (layer.visible) R.string.hide_layer else R.string.show_layer)
             Icon(
@@ -497,6 +498,12 @@ private fun LayerRow(
             } else {
                 Icon(layerIcon(layer), null, tint = clipColor(layer.type).copy(alpha = 1f).let { if (layer.visible) KColors.TextSoft else KColors.Disabled }, modifier = Modifier.size(20.dp))
             }
+            Text(
+                middleEllipsize(layerDisplayName(layer), 16), style = MaterialTheme.typography.labelSmall,
+                color = if (layer.visible) KColors.TextPrimary else KColors.TextSecondary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 4.dp),
+            )
         }
         // Lane: the clip at its real time (dragging it sideways scrubs: see timelineScrub on the lanes).
         Box(
@@ -658,7 +665,7 @@ private fun ClipView(
         Row(Modifier.align(Alignment.CenterStart).padding(start = 12.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             if (AppSettings.showLayerNames) {
                 Text(
-                    layerDisplayName(layer), style = MaterialTheme.typography.labelSmall, color = onClipColor(layer.type), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    middleEllipsize(layerDisplayName(layer), 24), style = MaterialTheme.typography.labelSmall, color = onClipColor(layer.type), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             if (layer.locked) {
@@ -748,12 +755,16 @@ private fun KeyframeDiamond(vm: EditorViewModel, layer: Layer, localTime: Double
 private fun secondsLabel(t: Double): String =
     if (abs(t - t.roundToInt()) < 1e-6) "${t.roundToInt()}s" else String.format(java.util.Locale.US, "%.1fs", t)
 
-/** Name shown for a layer (falls back to its content). */
-fun layerDisplayName(layer: Layer): String = layer.name.ifBlank {
-    when (layer.type) {
-        LayerType.TEXT -> layer.text?.content?.lineSequence()?.firstOrNull()?.take(24) ?: "Text"
-        else -> layer.type.name.lowercase().replaceFirstChar { it.uppercase() }
-    }
+/**
+ * Shortens a name by cutting the middle, keeping both ends readable: "file_000000000958820eacf3c43b8a469c59.png"
+ * becomes "file_000…59.png" instead of "file_00000…". (Compose 1.7, the version this project pins, has no
+ * TextOverflow.MiddleEllipsis — it arrived in 1.8 — so the cut is done on the string itself; the Text still
+ * end-ellipsizes as a backstop at extreme font scales.)
+ */
+fun middleEllipsize(text: String, maxChars: Int): String {
+    if (text.length <= maxChars || maxChars < 8) return text
+    val keep = (maxChars - 1) / 2
+    return text.take(keep) + "…" + text.takeLast(maxChars - 1 - keep)
 }
 
 /** Callbacks of the shared scrub gesture (see [timelineScrub]). */

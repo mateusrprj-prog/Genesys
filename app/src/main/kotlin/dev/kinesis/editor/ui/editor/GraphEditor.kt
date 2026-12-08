@@ -99,6 +99,8 @@ fun GraphEditorPanel(
     var selKey by remember(layer.id, prop.id) { mutableIntStateOf(-1) }
     var selComp by remember(layer.id, prop.id) { mutableIntStateOf(0) }
     var hidden by remember(layer.id, prop.id) { mutableStateOf(setOf<Int>()) }
+    /** Speed mode: the canvas plots velocity (units/s) and dragging a keyframe edits its out-speed/influence. */
+    var speedMode by remember(layer.id, prop.id) { mutableStateOf(false) }
     val local = vm.localTime(layer)
     val latestLayer by rememberUpdatedState(layer)
     // The selection at drag start: read fresh inside the gesture instead of keying the pointerInput on
@@ -116,9 +118,22 @@ fun GraphEditorPanel(
     val curves = remember(anim, comps) {
         Array(comps) { c -> FloatArray(samples + 1) { i -> componentsOf(anim.sample(tMin + (tMax - tMin) * i / samples, p.interpolate))!![c] } }
     }
+    // Speed (units per second) of each component: the derivative of the sampled value curve.
+    // Same length as [curves] (last value repeated) so the drawing code is shared.
+    val speedCurves = remember(curves, tMin, tMax) {
+        val dt = ((tMax - tMin) / samples).toFloat()
+        Array(comps) { c ->
+            FloatArray(samples + 1) { i ->
+                val j = min(i, samples - 1)
+                (curves[c][j + 1] - curves[c][j]) / dt
+            }
+        }
+    }
+    /** The curves the canvas plots: values, or speeds in Speed mode. */
+    val plot = if (speedMode) speedCurves else curves
     var vMin = Float.POSITIVE_INFINITY
     var vMax = Float.NEGATIVE_INFINITY
-    for (c in 0 until comps) if (c !in hidden) for (v in curves[c]) { vMin = min(vMin, v); vMax = max(vMax, v) }
+    for (c in 0 until comps) if (c !in hidden) for (v in plot[c]) { vMin = min(vMin, v); vMax = max(vMax, v) }
     if (!vMin.isFinite()) { vMin = 0f; vMax = 1f }
     if (vMax - vMin < 1e-3f) { vMin -= 1f; vMax += 1f }
     val vPad = (vMax - vMin) * 0.12f
@@ -138,13 +153,19 @@ fun GraphEditorPanel(
             Text(stringResource(R.string.graph_needs_keyframes), style = KType.Mono, color = KColors.TextSoft)
             return@Column
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            PillChip("Value", selected = !speedMode, onClick = { speedMode = false })
+            PillChip(stringResource(R.string.speed), selected = speedMode, onClick = { speedMode = true })
+        }
         Canvas(
             Modifier
                 .fillMaxWidth()
                 .height(220.dp)
                 .clip(KShapes.Tile)
                 .background(KColors.Background)
-                .pointerInput(keys.size, comps, hidden) {
+                // speedMode is a key (unlike selKey/selComp, it is never written during a gesture):
+                // toggling the mode must restart the block so the captured view box matches the mode.
+                .pointerInput(keys.size, comps, hidden, speedMode) {
                     detectTapGestures { o ->
                         val w = size.width.toFloat(); val h = size.height.toFloat()
                         fun pos(t: Double, v: Float) = Offset(((t - tMin) / (tMax - tMin)).toFloat() * w, h - (v - vMin) / (vMax - vMin) * h)
@@ -155,7 +176,7 @@ fun GraphEditorPanel(
                             val values = componentsOf(kf.value) ?: return@forEachIndexed
                             for (c in values.indices) {
                                 if (c in hidden) continue
-                                val q = pos(kf.time, values[c])
+                                val q = pos(kf.time, if (speedMode) speedAt(speedCurves, tMin, tMax, c, kf.time) else values[c])
                                 val d = hypot(q.x - o.x, q.y - o.y)
                                 if (d < bestD) { bestD = d; best = k to c }
                             }
@@ -166,8 +187,9 @@ fun GraphEditorPanel(
                 }
                 // NOTE: selKey/selComp are deliberately NOT keys here. onDragStart writes them when it grabs
                 // a keyframe; keying on them would restart this block mid-gesture, cancelling the drag.
-                .pointerInput(keys.size, comps, hidden) {
-                    // 0 = nothing, 1 = keyframe, 2 = first handle, 3 = second handle
+                .pointerInput(keys.size, comps, hidden, speedMode) {
+                    // 0 = nothing, 1 = keyframe, 2 = first handle, 3 = second handle, 4 = speed (Speed mode:
+                    // the out-speed and influence of the grabbed keyframe's segment)
                     var mode = 0
                     var key = -1
                     var comp = 0
@@ -178,20 +200,36 @@ fun GraphEditorPanel(
                             val a = p.get(latestLayer)
                             mode = 0
                             var bestD = 28.dp.toPx()
-                            handlePositions(a, latestSelKey, latestSelComp, ::pos)?.let { (h1, h2) ->
-                                hypot(h1.x - o.x, h1.y - o.y).takeIf { it < bestD }?.let { bestD = it; mode = 2; key = latestSelKey; comp = latestSelComp }
-                                hypot(h2.x - o.x, h2.y - o.y).takeIf { it < bestD }?.let { bestD = it; mode = 3; key = latestSelKey; comp = latestSelComp }
-                            }
-                            a.keyframes.forEachIndexed { k, kf ->
-                                val values = componentsOf(kf.value) ?: return@forEachIndexed
-                                for (c in values.indices) {
-                                    if (c in hidden) continue
-                                    val q = pos(kf.time, values[c])
-                                    val d = hypot(q.x - o.x, q.y - o.y)
-                                    if (d < bestD) { bestD = d; mode = 1; key = k; comp = c }
+                            if (speedMode) {
+                                // Speed mode: grab the keyframe whose speed point is nearest. There are no
+                                // value handles here; dragging the point edits the segment's out-speed
+                                // (vertical) and influence (horizontal) — see dragSpeed.
+                                a.keyframes.forEachIndexed { k, kf ->
+                                    if (k >= a.keyframes.size - 1) return@forEachIndexed
+                                    val values = componentsOf(kf.value) ?: return@forEachIndexed
+                                    for (c in values.indices) {
+                                        if (c in hidden) continue
+                                        val q = pos(kf.time, speedAt(speedCurves, tMin, tMax, c, kf.time))
+                                        val d = hypot(q.x - o.x, q.y - o.y)
+                                        if (d < bestD) { bestD = d; mode = 4; key = k; comp = c }
+                                    }
+                                }
+                            } else {
+                                handlePositions(a, latestSelKey, latestSelComp, ::pos)?.let { (h1, h2) ->
+                                    hypot(h1.x - o.x, h1.y - o.y).takeIf { it < bestD }?.let { bestD = it; mode = 2; key = latestSelKey; comp = latestSelComp }
+                                    hypot(h2.x - o.x, h2.y - o.y).takeIf { it < bestD }?.let { bestD = it; mode = 3; key = latestSelKey; comp = latestSelComp }
+                                }
+                                a.keyframes.forEachIndexed { k, kf ->
+                                    val values = componentsOf(kf.value) ?: return@forEachIndexed
+                                    for (c in values.indices) {
+                                        if (c in hidden) continue
+                                        val q = pos(kf.time, values[c])
+                                        val d = hypot(q.x - o.x, q.y - o.y)
+                                        if (d < bestD) { bestD = d; mode = 1; key = k; comp = c }
+                                    }
                                 }
                             }
-                            if (mode == 1) { selKey = key; selComp = comp }
+                            if (mode == 1 || mode == 4) { selKey = key; selComp = comp }
                         },
                         onDragEnd = { vm.endGesture() },
                         onDragCancel = { vm.endGesture() },
@@ -204,6 +242,9 @@ fun GraphEditorPanel(
                         val gestureKey = "graph:${layer.id}:${prop.id}"
                         when (mode) {
                             1 -> vm.updateLayer(layer.id, gestureKey) { l -> moveKey(p, l, key, comp, t, v, vm) }
+                            // In Speed mode [v] is a speed (units/s): the drag writes the easing live, so
+                            // the preview follows the finger, and one drag is one undo step.
+                            4 -> vm.updateLayer(layer.id, gestureKey) { l -> dragSpeed(p, l, key, comp, t, v) }
                             else -> vm.updateLayer(layer.id, gestureKey) { l -> dragHandle(p, l, key, comp, mode == 2, t, v) }
                         }
                     }
@@ -219,17 +260,19 @@ fun GraphEditorPanel(
                 val color = if (comps == 1) KColors.Accent else COMPONENT_COLORS[c % 3]
                 val path = Path()
                 for (i in 0..samples) {
-                    val q = pos(tMin + (tMax - tMin) * i / samples, curves[c][i])
+                    val q = pos(tMin + (tMax - tMin) * i / samples, plot[c][i])
                     if (i == 0) path.moveTo(q.x, q.y) else path.lineTo(q.x, q.y)
                 }
                 drawPath(path, color.copy(alpha = if (c == selComp) 1f else 0.55f), style = Stroke((if (c == selComp) 3 else 2).dp.toPx()))
                 keys.forEachIndexed { k, kf ->
-                    val q = pos(kf.time, componentsOf(kf.value)!![c])
+                    val value = if (speedMode) speedAt(speedCurves, tMin, tMax, c, kf.time) else componentsOf(kf.value)!![c]
+                    val q = pos(kf.time, value)
                     val picked = k == selKey && c == selComp
                     drawCircle(if (picked) KColors.Keyframe else Color.White, (if (picked) 7 else 5).dp.toPx(), q)
                 }
             }
-            handlePositions(anim, selKey, selComp, ::pos)?.let { (h1, h2) ->
+            // Value handles only exist in Value mode; in Speed mode the keyframe points are the handles.
+            if (!speedMode) handlePositions(anim, selKey, selComp, ::pos)?.let { (h1, h2) ->
                 val a = pos(keys[selKey].time, componentsOf(keys[selKey].value)!![selComp])
                 val b = pos(keys[selKey + 1].time, componentsOf(keys[selKey + 1].value)!![selComp])
                 drawLine(KColors.Keyframe, a, h1, strokeWidth = 2f)
@@ -250,14 +293,20 @@ fun GraphEditorPanel(
         }
         val sel = keys.getOrNull(selKey)
         Text(
-            if (sel == null) stringResource(R.string.graph_hint)
-            else "t = ${"%.2f".format(sel.time)} s · ${componentsOf(sel.value)!!.joinToString(", ") { "%.1f".format(it) }}",
+            when {
+                !speedMode && sel == null -> stringResource(R.string.graph_hint)
+                !speedMode -> "t = ${"%.2f".format(sel!!.time)} s · ${componentsOf(sel.value)!!.joinToString(", ") { "%.1f".format(it) }}"
+                sel == null -> "Tap a keyframe to adjust its speed"
+                else -> speedInfo(sel, selKey, selComp, keys)
+            },
             style = KType.Mono, color = KColors.TextSoft,
         )
         Row(Modifier.horizontalScroll(rememberScrollState())) {
             TextButton(onClick = { vm.copyKeyframes(layer.id, setOf(prop.id)) }) { Text(stringResource(R.string.copy_property_keyframes)) }
             TextButton(onClick = { vm.pasteKeyframes(layer.id) }, enabled = vm.keyframeClip != null) { Text(stringResource(R.string.paste_keyframes)) }
             TextButton(onClick = { vm.setEasingAll(layer.id, prop, Easing.EASE_IN_OUT) }) { Text(stringResource(R.string.smooth_all)) }
+            if (selKey >= 0) TextButton(onClick = { vm.copySelectedEasing(layer.id, prop, selKey) }) { Text(stringResource(R.string.copy_curve)) }
+            TextButton(onClick = { vm.pasteEasingToSelection(layer.id, prop, listOf(selKey)) }, enabled = vm.canPasteEasing.value && selKey >= 0) { Text(stringResource(R.string.paste_curve)) }
         }
     }
 }
@@ -302,4 +351,56 @@ private fun dragHandle(p: AnimProp<Any?>, l: Layer, key: Int, comp: Int, firstHa
     val y = if (abs(dv) < 1e-4f) (if (firstHandle) b.y1 else b.y2) else ((v - v0) / dv).coerceIn(-2f, 3f)
     val e = if (firstHandle) Easing.CubicBezier(x, y, b.x2, b.y2) else Easing.CubicBezier(b.x1, b.y1, x, y)
     return p.setEasing(l, key, e)
+}
+
+/** Speed of component [c] at time [t], interpolated from the sampled speed curves. */
+private fun speedAt(speedCurves: Array<FloatArray>, tMin: Double, tMax: Double, c: Int, t: Double): Float {
+    val arr = speedCurves.getOrNull(c) ?: return 0f
+    if (arr.size < 2) return arr.firstOrNull() ?: 0f
+    val f = ((t - tMin) / (tMax - tMin) * (arr.size - 1)).toFloat().coerceIn(0f, (arr.size - 1).toFloat())
+    val i = f.toInt().coerceAtMost(arr.size - 2)
+    val frac = f - i
+    return arr[i] * (1f - frac) + arr[i + 1] * frac
+}
+
+/** Readout of the selected keyframe's outgoing segment in Speed mode. */
+private fun speedInfo(key: Keyframe<Any?>, keyIndex: Int, comp: Int, keys: List<Keyframe<Any?>>): String {
+    val t = "t = ${"%.2f".format(key.time)} s"
+    val next = keys.getOrNull(keyIndex + 1) ?: return "$t · last keyframe (no outgoing segment)"
+    val b = key.easing.bezierOrNull() ?: return "$t · speed handles need a Bézier curve"
+    val v0 = componentsOf(key.value)?.getOrNull(comp) ?: return t
+    val v1 = componentsOf(next.value)?.getOrNull(comp) ?: return t
+    val dt = (next.time - key.time).toFloat()
+    if (dt <= 0f) return t
+    val avg = (v1 - v0) / dt
+    val out = if (b.x1 > 0f) avg * b.y1 / b.x1 else avg
+    val ratio = if (abs(avg) > 1e-4f) out / avg else 1f
+    return "$t · speed ${"%.1f".format(out)}/s (×${"%.2f".format(ratio)} avg) · influence ${"%.0f".format(b.x1 * 100)}%"
+}
+
+/**
+ * Speed mode: drags the outgoing handle of segment [key] in speed space. Horizontal = influence (x1,
+ * the handle's share of the segment), vertical = out-speed at the keyframe (y1, as a multiple of the
+ * segment's average speed).
+ *
+ * The model has no separate speed/influence fields: a cubic-Bézier easing already encodes both — the
+ * out-speed is the average speed times y1/x1 — so the speed graph edits the same handles the value
+ * graph does, seen through the derivative. Segments whose easing has no Bézier form (Hold, Bounce,
+ * Elastic, Cyclic) cannot be speed-edited and are left unchanged.
+ */
+private fun dragSpeed(p: AnimProp<Any?>, l: Layer, key: Int, comp: Int, t: Double, speed: Float): Layer {
+    val a = p.get(l)
+    if (key < 0 || key >= a.keyframes.size - 1) return l
+    val k0 = a.keyframes[key]; val k1 = a.keyframes[key + 1]
+    val b = k0.easing.bezierOrNull() ?: return l
+    val v0 = componentsOf(k0.value)?.getOrNull(comp) ?: return l
+    val v1 = componentsOf(k1.value)?.getOrNull(comp) ?: return l
+    val dt = (k1.time - k0.time).toFloat()
+    if (dt <= 0f) return l
+    val dv = v1 - v0
+    val x1 = ((t - k0.time) / (k1.time - k0.time)).toFloat().coerceIn(0.05f, 0.95f)
+    // Out-speed = average speed × y1/x1, so y1 = (speed / average) × x1. A flat segment has no
+    // average speed to scale from: keep its y1 and only move the influence.
+    val y1 = if (abs(dv) < 1e-4f) b.y1 else ((speed * dt / dv) * x1).coerceIn(-2f, 3f)
+    return p.setEasing(l, key, Easing.CubicBezier(x1, y1, b.x2, b.y2))
 }

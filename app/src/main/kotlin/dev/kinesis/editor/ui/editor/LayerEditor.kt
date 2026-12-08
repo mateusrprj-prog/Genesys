@@ -90,6 +90,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.kinesis.core.anim.KeyframeOps
 import dev.kinesis.core.edit.AnimProp
 import dev.kinesis.core.edit.FloatKind
@@ -123,6 +124,7 @@ import dev.kinesis.editor.ui.common.TextInputDialog
 import dev.kinesis.editor.ui.theme.KColors
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.roundToInt
 import dev.kinesis.core.math.Color as KColor
 
 /** Pages of the layer editor: a grid of categories, each opening its own page. */
@@ -241,8 +243,8 @@ private fun tilesFor(layer: Layer): List<Tile> = buildList {
 @Composable
 private fun HomeGrid(vm: EditorViewModel, layer: Layer, onOpen: (EditPage) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Quick actions: icon only, all the same weight.
-        Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // V3: quick actions with icon + name, all the same weight — no icon without a visible label.
+        Row(Modifier.fillMaxWidth().height(60.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val media = layer.media
             if (media != null) QuickTile(Icons.Filled.Speed, stringResource(R.string.speed)) { onOpen(EditPage.CONTENT) }
             QuickTile(Icons.Filled.FirstPage, stringResource(R.string.le_trim_start)) { vm.trimStartToPlayhead(layer.id) }
@@ -257,7 +259,7 @@ private fun HomeGrid(vm: EditorViewModel, layer: Layer, onOpen: (EditPage) -> Un
             }
         }
         for (row in tilesFor(layer).chunked(3)) {
-            Row(Modifier.fillMaxWidth().height(76.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().height(72.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // An incomplete last row stretches its tiles across the whole width (no empty gaps).
                 for (t in row) CategoryTile(t.icon, stringResource(t.label)) { onOpen(t.page) }
             }
@@ -267,11 +269,17 @@ private fun HomeGrid(vm: EditorViewModel, layer: Layer, onOpen: (EditPage) -> Un
 
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.QuickTile(icon: ImageVector, description: String, active: Boolean = false, onClick: () -> Unit) {
-    Box(
+    // V3: the name sits under the icon — an icon alone (speed? trim? mute?) is a guessing game.
+    Column(
         Modifier.weight(1f).fillMaxHeight().clip(TileShape).background(KColors.SurfaceAlt).clickable(onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = if (active) KColors.Accent else KColors.TextPrimary, modifier = Modifier.size(24.dp)) }
+            .semantics { contentDescription = description }.padding(horizontal = 2.dp, vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, null, tint = if (active) KColors.Accent else KColors.TextPrimary, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(description, fontSize = 9.sp, lineHeight = 11.sp, color = KColors.TextSoft, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable
@@ -281,8 +289,9 @@ private fun androidx.compose.foundation.layout.RowScope.CategoryTile(icon: Image
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, null, tint = KColors.TextPrimary, modifier = Modifier.size(26.dp))
-        Spacer(Modifier.height(6.dp))
+        // V3: a smaller icon leaves room for the two-line label — no label may be cut off.
+        Icon(icon, null, tint = KColors.TextPrimary, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.height(4.dp))
         Text(label, style = MaterialTheme.typography.labelSmall, color = KColors.TextSoft, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -709,20 +718,34 @@ private fun MovePage(vm: EditorViewModel, project: KnsProject, layer: Layer, loc
             name == "scale" && value is Vec2 -> ScaleControls(value, step, display, suffix, { set(it) }, done)
             name == "skew" && value is Vec2 -> SkewControls(value, { set(it) }, done)
             else -> Column(Modifier.fillMaxSize().padding(8.dp)) {
+                // The axis names, shared by the fields above and the live readout in the pad.
+                val axes = if (comps.size == 1) listOf(toolLabel(name)) else listOf("X", "Y", "Z")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-                    val axes = if (comps.size == 1) listOf(toolLabel(name)) else listOf("X", "Y", "Z")
                     comps.forEachIndexed { i, c ->
                         ValueBox(c, axes[i], step, display, suffix, { x -> val (_, v) = current() ?: return@ValueBox; set(withComponent(v, i, x) as Any) }, done)
                     }
                 }
-                // Drag pad: one screen pixel moves the layer about one composition pixel.
+                // V3: the drag pad is a visible area, not empty dark space. One screen pixel moves
+                // the layer about one composition pixel; the fields above and the readout below
+                // follow the finger live — `value` comes from the layer the view model just wrote
+                // (every move calls `set`, which updates the project and recomposes this page).
                 val bracket = KColors.TextSecondary
                 Box(
                     Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)
+                        .clip(TileShape)
+                        .background(KColors.Background)
+                        .border(1.dp, KColors.Line, TileShape)
                         .drawBehind {
-                            val l = 18.dp.toPx(); val w = 2.dp.toPx()
-                            for ((x, y) in listOf(0f to 0f, size.width to 0f, 0f to size.height, size.width to size.height)) {
-                                val sx = if (x == 0f) 1f else -1f; val sy = if (y == 0f) 1f else -1f
+                            // Corner brackets, inset from the edges so they read as a frame to drag inside.
+                            val inset = 12.dp.toPx()
+                            val l = 26.dp.toPx(); val w = 3.dp.toPx()
+                            val corners = listOf(
+                                Offset(inset, inset), Offset(size.width - inset, inset),
+                                Offset(inset, size.height - inset), Offset(size.width - inset, size.height - inset),
+                            )
+                            for ((x, y) in corners) {
+                                val sx = if (x < size.width / 2f) 1f else -1f
+                                val sy = if (y < size.height / 2f) 1f else -1f
                                 drawLine(bracket, Offset(x, y), Offset(x + sx * l, y), w)
                                 drawLine(bracket, Offset(x, y), Offset(x, y + sy * l), w)
                             }
@@ -736,16 +759,35 @@ private fun MovePage(vm: EditorViewModel, project: KnsProject, layer: Layer, loc
                             }
                         },
                     contentAlignment = Alignment.Center,
-                ) { Text(stringResource(dragHint(name)), style = MaterialTheme.typography.bodyLarge, color = KColors.TextSecondary, textAlign = TextAlign.Center) }
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            liveReadout(axes, comps, suffix),
+                            style = MaterialTheme.typography.titleMedium, color = KColors.Accent, textAlign = TextAlign.Center,
+                        )
+                        Text(stringResource(dragHint(name)), style = MaterialTheme.typography.bodyMedium, color = KColors.TextSecondary, textAlign = TextAlign.Center)
+                    }
+                }
             }
         }
     }
 }
 
+/** "X 120 · Y -45" (or "X 30° · Y 0° · Z 0°"): the pad's live readout, one number per component. */
+private fun liveReadout(axes: List<String>, comps: FloatArray, suffix: String): String =
+    axes.zip(comps.toList()).joinToString("  ·  ") { (axis, v) -> "$axis ${formatMoveValue(v)}$suffix" }
+
+/** Whole numbers without ".0", one decimal otherwise. */
+private fun formatMoveValue(v: Float): String {
+    val r = (v * 10).roundToInt() / 10f
+    return if (r == r.toInt().toFloat()) r.toInt().toString() else r.toString()
+}
+
 @Composable
 private fun ValueBox(value: Float, label: String, step: Float, display: Float, suffix: String, onChange: (Float) -> Unit, onDone: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.width(84.dp).height(40.dp).clip(TileShape).background(KColors.SurfaceAlt), contentAlignment = Alignment.Center) {
+        // V3: wider fields, like the X/Y fields of the reference — the value must be readable at a glance.
+        Box(Modifier.width(92.dp).height(44.dp).clip(TileShape).background(KColors.SurfaceAlt), contentAlignment = Alignment.Center) {
             ScrubNumber(value, onChange, onDone, Modifier.padding(horizontal = 4.dp), step = step, display = display, suffix = suffix, tint = KColors.Accent)
         }
         Text(label, style = MaterialTheme.typography.labelSmall, color = KColors.TextSecondary, maxLines = 1, softWrap = false)

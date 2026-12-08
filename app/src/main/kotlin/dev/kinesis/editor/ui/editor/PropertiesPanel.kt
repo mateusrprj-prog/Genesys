@@ -378,6 +378,18 @@ private fun unitSuffix(u: PropUnit) = when (u) {
 
 // ---------------------------------------------------------------------------------------- header & content
 
+/**
+ * V3: shortens [name] in the middle ("file_0000000…20eacf5c9") so the start and the end stay visible.
+ * Chips cannot ellipsize — [ChoiceChips] renders its labels with a plain [Text] — so a layer name
+ * shown in a chip is cut here, in the string, instead of losing its start ("file_00000…").
+ */
+private fun middleEllipsis(name: String, maxChars: Int = 24): String {
+    if (name.length <= maxChars) return name
+    val keep = maxChars - 1 // one char is the "…"
+    val head = (keep + 1) / 2
+    return name.take(head) + "…" + name.takeLast(keep - head)
+}
+
 @Composable
 internal fun LayerHeader(vm: EditorViewModel, layer: Layer) {
     var renaming by remember { mutableStateOf(false) }
@@ -385,7 +397,8 @@ internal fun LayerHeader(vm: EditorViewModel, layer: Layer) {
         Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(layerColor(layer.type)))
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f).clickable { renaming = true }) {
-            Text(layerDisplayName(layer), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // V3: cut in the MIDDLE, never at the start — the end of a file name is what tells layers apart.
+            Text(middleEllipsis(layerDisplayName(layer)), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(stringResource(layerTypeRes(layer.type)), style = MaterialTheme.typography.bodySmall, color = KColors.TextSecondary)
         }
         TextButton(onClick = { vm.updateLayer(layer.id) { it.copy(locked = !it.locked) } }) {
@@ -848,7 +861,8 @@ internal fun MatteBlock(vm: EditorViewModel, project: KnsProject, layer: Layer) 
     SectionTitle(stringResource(R.string.track_matte))
     val options = listOf<String?>(null) + siblings.map { it.id }
     ChoiceChips(
-        options.map { it to (it?.let { sid -> layerDisplayName(siblings.first { s -> s.id == sid }) } ?: stringResource(R.string.none)) },
+        // V3: chip labels cannot ellipsize, so long layer names are cut in the middle here.
+        options.map { it to (it?.let { sid -> middleEllipsis(layerDisplayName(siblings.first { s -> s.id == sid })) } ?: stringResource(R.string.none)) },
         layer.matte?.layer,
         { sel -> vm.updateLayer(layer.id) { it.copy(matte = sel?.let { s -> Matte(s, it.matte?.mode ?: MatteMode.ALPHA) }) } },
     )
@@ -952,7 +966,8 @@ internal fun LayerSettings(vm: EditorViewModel, project: KnsProject, layer: Laye
         }
         SmallLabel(stringResource(R.string.parent))
         ChoiceChips(
-            (listOf<String?>(null) + candidates.map { it.id }).map { it to (it?.let { pid -> layerDisplayName(candidates.first { c -> c.id == pid }) } ?: stringResource(R.string.none)) },
+            // V3: chip labels cannot ellipsize, so long layer names are cut in the middle here.
+            (listOf<String?>(null) + candidates.map { it.id }).map { it to (it?.let { pid -> middleEllipsis(layerDisplayName(candidates.first { c -> c.id == pid })) } ?: stringResource(R.string.none)) },
             layer.parent, { p -> vm.setParent(id, p) },
         )
     }

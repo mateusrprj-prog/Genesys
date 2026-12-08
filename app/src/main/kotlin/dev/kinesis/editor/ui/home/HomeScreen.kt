@@ -437,13 +437,13 @@ private fun Brand() {
     // The Genesys logo is a wide wordmark, not a square symbol: the old 36 dp square
     // slot would shrink it to an illegible miniature, and the app-name text beside it
     // would just repeat the word already drawn in the logo. The header therefore shows
-    // the wordmark itself, at 30 dp tall, with no duplicated text beside it.
+    // the wordmark itself, at 62 dp tall, with no duplicated text beside it.
     // (genesys_logo_wide.png: artwork-bbox crop of the supplied logo, white background,
     // 1081x418, so it stays legible on the dark and the light theme alike.)
     Image(
         painterResource(R.drawable.genesys_logo_wide),
         contentDescription = stringResource(R.string.app_name),
-        modifier = Modifier.size(78.dp, 30.dp),
+        modifier = Modifier.size(160.dp, 62.dp),
         contentScale = ContentScale.Fit,
     )
 }

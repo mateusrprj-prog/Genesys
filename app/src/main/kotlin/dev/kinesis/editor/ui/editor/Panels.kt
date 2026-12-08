@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -162,11 +163,13 @@ fun LayersPanel(vm: EditorViewModel, project: KnsProject, selection: String?, mu
                 Icon(layerIcon(layer), null, tint = layerColor(layer.type), modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(layerDisplayName(layer), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (layer.visible) KColors.TextPrimary else KColors.TextSecondary)
+                    // V3: a name is cut in the MIDDLE, never at the start — "file_00000…" hides
+                    // the only part that tells layers apart (the end of a file name).
+                    Text(middleEllipsize(layerDisplayName(layer), 28), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (layer.visible) KColors.TextPrimary else KColors.TextSecondary)
                     if (parentName != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = KColors.TextSecondary, modifier = Modifier.size(11.dp))
-                            Text(" $parentName", fontSize = 11.sp, color = KColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(" " + middleEllipsize(parentName, 28), fontSize = 11.sp, color = KColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -335,6 +338,10 @@ fun CurveEditorPanel(
     onCopy: ((Easing) -> Unit)? = null,
     onApplyAll: ((Easing) -> Unit)? = null,
     onGraph: (() -> Unit)? = null,
+    /** Pastes the copied curve onto the keyframe this panel edits; null keeps the old behaviour (apply the clipboard easing to this segment). */
+    onPaste: (() -> Unit)? = null,
+    /** Whether Paste is available: false with nothing copied, so the button shows disabled instead of hiding. */
+    canPaste: Boolean = clipboard != null,
     /** Closes the undo run opened by [onEasing]: called when a drag ends (or is cancelled) and after a preset tap. */
     onEasingEnd: (() -> Unit)? = null,
 ) {
@@ -448,11 +455,14 @@ fun CurveEditorPanel(
             drawCircle(KColors.White, 6.dp.toPx(), pos(phase, v))
             drawCircle(KColors.Teal, 7.dp.toPx(), Offset(w - 10.dp.toPx(), pos(0f, v).y))
         }
+        // Presets as a drawing with the name written under it (like the reference editor): a text chip
+        // alone does not show what the curve does, and a drawing alone does not say its name.
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             item {
-                PillChip(
-                    stringResource(R.string.easing_cyclic),
+                PresetCard(
+                    label = stringResource(R.string.easing_cyclic),
                     selected = current is Easing.Cyclic,
+                    easing = wave,
                     onClick = {
                         current = wave
                         onEasing(wave)
@@ -462,9 +472,10 @@ fun CurveEditorPanel(
                 )
             }
             items(CURVE_PRESETS) { p ->
-                PillChip(
-                    easingLabel(p),
+                PresetCard(
+                    label = presetDisplayName(p),
                     selected = (current as? Easing.Preset)?.preset == p,
+                    easing = Easing.Preset(p),
                     onClick = {
                         val e = Easing.Preset(p)
                         current = e
@@ -484,6 +495,8 @@ fun CurveEditorPanel(
                 b != null -> "cubic-bezier(${fmt(b.x1)}, ${fmt(b.y1)}, ${fmt(b.x2)}, ${fmt(b.y2)})"
                 else -> (current as? Easing.Preset)?.preset?.id ?: ""
             },
+            // The full value, wrapped: it used to be cut off mid-text.
+            modifier = Modifier.fillMaxWidth(), maxLines = 2,
             style = KType.Mono, color = KColors.TextSoft,
         )
         if (cyclic != null) Text(stringResource(R.string.cyclic_hint), fontSize = 12.sp, color = KColors.TextSecondary)
@@ -511,11 +524,19 @@ fun CurveEditorPanel(
                 TextButton(onClick = { onDeleteSaved(current) }) { Text(stringResource(R.string.delete_saved_curve)) }
             }
         }
-        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (onCopy != null) item { TextButton(onClick = { onCopy(current) }) { Text(stringResource(R.string.copy_curve)) } }
-            if (clipboard != null) item { TextButton(onClick = { pick(clipboard) }) { Text(stringResource(R.string.paste_curve)) } }
-            if (onApplyAll != null) item { TextButton(onClick = { onApplyAll(current) }) { Text(stringResource(R.string.apply_to_all_keyframes)) } }
-            if (onGraph != null) item { TextButton(onClick = onGraph) { Text(stringResource(R.string.graph_editor)) } }
+        // Actions in wrapping rows, not a horizontal LazyRow: a long label ("Apply to all keyframes")
+        // was clipped at the row edge instead of wrapping.
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (onCopy != null) TextButton(onClick = { onCopy(current) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.copy_curve)) }
+            if (onPaste != null || clipboard != null) TextButton(
+                onClick = { onPaste?.invoke() ?: clipboard?.let { pick(it) } },
+                enabled = canPaste,
+                modifier = Modifier.weight(1f),
+            ) { Text(stringResource(R.string.paste_curve)) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (onApplyAll != null) TextButton(onClick = { onApplyAll(current) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.apply_to_all_keyframes)) }
+            if (onGraph != null) TextButton(onClick = onGraph, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.graph_editor)) }
         }
     }
 }
@@ -527,6 +548,74 @@ private fun savedLabel(e: Easing): String = when (e) {
     is Easing.Preset -> easingLabel(e.preset)
     is Easing.CubicBezier -> "(${fmt(e.x1)}, ${fmt(e.y1)}, ${fmt(e.x2)}, ${fmt(e.y2)})"
     is Easing.Cyclic -> "∿ ${fmt(e.cycles)}×"
+}
+
+/** A curve preset: the curve drawn, with its name written under it (never a drawing alone). */
+@Composable
+private fun PresetCard(label: String, selected: Boolean, easing: Easing, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .width(72.dp)
+            .clip(KShapes.Tile)
+            .background(if (selected) KColors.ChipActive else KColors.Field)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(36.dp)) {
+            val path = Path()
+            val n = 32
+            for (i in 0..n) {
+                val u = i / n.toFloat()
+                val v = easing.transform(u).coerceIn(-0.5f, 1.5f)
+                val p = Offset(u * size.width, (1f - (v + 0.5f) / 2f) * size.height)
+                if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
+            }
+            drawPath(path, KColors.Accent, style = Stroke(2.dp.toPx()))
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(label, fontSize = 11.sp, maxLines = 2, textAlign = TextAlign.Center, color = KColors.TextPrimary)
+    }
+}
+
+/** Readable preset names, written under the preset drawings (the ids are camelCase: "easeInOutCubic"). */
+private fun presetDisplayName(p: EasingPreset): String = when (p) {
+    EasingPreset.LINEAR -> "Linear"
+    EasingPreset.HOLD -> "Hold"
+    EasingPreset.EASE -> "Ease"
+    EasingPreset.EASE_IN -> "EaseIn"
+    EasingPreset.EASE_OUT -> "EaseOut"
+    EasingPreset.EASE_IN_OUT -> "EaseInOut"
+    EasingPreset.EASE_IN_SINE -> "EaseIn Sine"
+    EasingPreset.EASE_OUT_SINE -> "EaseOut Sine"
+    EasingPreset.EASE_IN_OUT_SINE -> "EaseInOut Sine"
+    EasingPreset.EASE_IN_QUAD -> "EaseIn Quad"
+    EasingPreset.EASE_OUT_QUAD -> "EaseOut Quad"
+    EasingPreset.EASE_IN_OUT_QUAD -> "EaseInOut Quad"
+    EasingPreset.EASE_IN_CUBIC -> "EaseIn Cubic"
+    EasingPreset.EASE_OUT_CUBIC -> "EaseOut Cubic"
+    EasingPreset.EASE_IN_OUT_CUBIC -> "EaseInOut Cubic"
+    EasingPreset.EASE_IN_QUART -> "EaseIn Quart"
+    EasingPreset.EASE_OUT_QUART -> "EaseOut Quart"
+    EasingPreset.EASE_IN_OUT_QUART -> "EaseInOut Quart"
+    EasingPreset.EASE_IN_QUINT -> "EaseIn Quint"
+    EasingPreset.EASE_OUT_QUINT -> "EaseOut Quint"
+    EasingPreset.EASE_IN_OUT_QUINT -> "EaseInOut Quint"
+    EasingPreset.EASE_IN_EXPO -> "EaseIn Expo"
+    EasingPreset.EASE_OUT_EXPO -> "EaseOut Expo"
+    EasingPreset.EASE_IN_OUT_EXPO -> "EaseInOut Expo"
+    EasingPreset.EASE_IN_CIRC -> "EaseIn Circ"
+    EasingPreset.EASE_OUT_CIRC -> "EaseOut Circ"
+    EasingPreset.EASE_IN_OUT_CIRC -> "EaseInOut Circ"
+    EasingPreset.EASE_IN_BACK -> "EaseIn Back"
+    EasingPreset.EASE_OUT_BACK -> "EaseOut Back"
+    EasingPreset.EASE_IN_OUT_BACK -> "EaseInOut Back"
+    EasingPreset.EASE_IN_BOUNCE -> "EaseIn Bounce"
+    EasingPreset.EASE_OUT_BOUNCE -> "EaseOut Bounce"
+    EasingPreset.EASE_IN_OUT_BOUNCE -> "EaseInOut Bounce"
+    EasingPreset.EASE_IN_ELASTIC -> "EaseIn Elastic"
+    EasingPreset.EASE_OUT_ELASTIC -> "EaseOut Elastic"
+    EasingPreset.EASE_IN_OUT_ELASTIC -> "EaseInOut Elastic"
 }
 
 // ---------------------------------------------------------------------------------------- export
