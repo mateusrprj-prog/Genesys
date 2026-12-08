@@ -59,7 +59,7 @@ object Factory {
         duration = defaultDuration(project, start),
     )
 
-    fun text(project: KnsProject, start: Double, content: String = "Kinesis", name: String = "Text") =
+    fun text(project: KnsProject, start: Double, content: String = "Genesys", name: String = "Text") =
         base(project, LayerType.TEXT, name, start).copy(
             text = TextContent(content = content, fontSize = anim((project.composition.width * 0.1f).coerceIn(24f, 200f))),
         )

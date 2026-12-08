@@ -20,7 +20,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "kinesis"
+rootProject.name = "genesys"
 
 include(":core")
 include(":app")

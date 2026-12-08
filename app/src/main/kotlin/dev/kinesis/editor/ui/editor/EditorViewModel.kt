@@ -1010,7 +1010,7 @@ class EditorViewModel(app: Application, val projectId: String) : AndroidViewMode
             try {
                 val dir = File(app.getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: app.filesDir, "Kinesis").apply { mkdirs() }
                 val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-                val safeTitle = snapshot.meta.title.replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').ifEmpty { "kinesis" }.take(40)
+                val safeTitle = snapshot.meta.title.replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').ifEmpty { "genesys" }.take(40)
                 val format = settings.format
                 val out = File(dir, "$safeTitle-$stamp.${format.extension}")
                 val eta = Eta()

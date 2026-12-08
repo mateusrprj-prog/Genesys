@@ -378,7 +378,7 @@ enum class Shading {
  */
 @Serializable
 data class Text3D(
-    val content: String = "Kinesis",
+    val content: String = "Genesys",
     val font: FontSpec = FontSpec(),
     val fontSize: Float = 200f,
     /** Thickness of the extrusion (1..2000). */

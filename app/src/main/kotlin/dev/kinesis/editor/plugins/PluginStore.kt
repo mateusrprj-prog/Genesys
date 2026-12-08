@@ -97,7 +97,7 @@ class PluginStore(private val context: Context) {
             }
             val m = pkg.manifest
             if (!m.supports(BuildConfig.VERSION_NAME)) {
-                throw PluginException("este plugin precisa do Kinesis ${m.minKinesisVersion} ou mais novo (este é o ${BuildConfig.VERSION_NAME})")
+                throw PluginException("este plugin precisa do Genesys ${m.minKinesisVersion} ou mais novo (este é o ${BuildConfig.VERSION_NAME})")
             }
             if (OfficialPlugins.all.any { it.id == m.id }) throw PluginException("o id ${m.id} é de um plugin oficial")
             if (m.type == PluginType.DATA) {

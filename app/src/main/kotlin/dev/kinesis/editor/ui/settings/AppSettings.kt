@@ -67,7 +67,7 @@ object AppSettings {
     var previewQuality3D by mutableStateOf(1)
         private set
 
-    /** Keep a copy of every project as a .knsproj in Documents/Kinesis (survives reinstalling the app). */
+    /** Keep a copy of every project as a .knsproj in Documents/Genesys (survives reinstalling the app). */
     var mirrorToDocuments by mutableStateOf(true)
         private set
 

@@ -66,7 +66,7 @@ data class KnsfxManifest(
             if (str("format") != FORMAT) throw KnsfxException("manifest.json: \"format\" precisa ser \"$FORMAT\"")
             val fv = (obj["formatVersion"] as? JsonPrimitive)?.intOrNull ?: throw KnsfxException("manifest.json: falta \"formatVersion\"")
             if (fv < 1) throw KnsfxException("manifest.json: \"formatVersion\" inválido")
-            if (fv > FORMAT_VERSION) throw KnsfxException("Este efeito usa o formato knsfx $fv; esta versão do Kinesis lê até o $FORMAT_VERSION. Atualize o app.")
+            if (fv > FORMAT_VERSION) throw KnsfxException("Este efeito usa o formato knsfx $fv; esta versão do Genesys lê até o $FORMAT_VERSION. Atualize o app.")
             val id = str("id") ?: throw KnsfxException("manifest.json: falta \"id\"")
             if (!ID.matches(id) || id.length > 120) throw KnsfxException("manifest.json: \"id\" precisa ser um domínio reverso, como dev.autor.efeito (recebido: \"$id\")")
             val name = str("name") ?: throw KnsfxException("manifest.json: falta \"name\"")
@@ -75,7 +75,7 @@ data class KnsfxManifest(
             if (script == null && shader == null) throw KnsfxException("manifest.json: o efeito precisa de \"script\" ou \"shader\" (ou dos dois)")
             val min = str("minKinesis")
             if (min != null && KinesisVersion.compare(min, appVersion) > 0) {
-                throw KnsfxException("O efeito \"$name\" precisa do Kinesis $min ou mais novo (este é o $appVersion).")
+                throw KnsfxException("O efeito \"$name\" precisa do Genesys $min ou mais novo (este é o $appVersion).")
             }
             for ((field, path) in listOf("params" to str("params"), "script" to script, "shader" to shader, "thumb" to str("thumb"))) {
                 if (path != null && !isSafePath(path)) throw KnsfxException("manifest.json: caminho inseguro em \"$field\": \"$path\"")

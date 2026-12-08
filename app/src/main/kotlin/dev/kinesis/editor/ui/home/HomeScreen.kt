@@ -191,7 +191,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun create(title: String, width: Int, height: Int, fps: Double, duration: Double, background: Color, open: (String) -> Unit) {
         viewModelScope.launch {
             val id = withContext(Dispatchers.IO) {
-                store.create(Factory.newProject(title, width, height, fps, duration, background, Instant.now().toString(), "Kinesis Editor ${BuildConfig.VERSION_NAME}"))
+                store.create(Factory.newProject(title, width, height, fps, duration, background, Instant.now().toString(), "Genesys Editor ${BuildConfig.VERSION_NAME}"))
             }
             refresh()
             open(id)

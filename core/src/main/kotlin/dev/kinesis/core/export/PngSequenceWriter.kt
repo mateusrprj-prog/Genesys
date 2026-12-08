@@ -27,7 +27,7 @@ class PngSequenceWriter(out: OutputStream, private val name: String, private val
     override fun close() {
         // A note with the frame rate, which a sequence of pictures does not carry.
         zip.putNextEntry(ZipEntry("LEIA-ME.txt"))
-        zip.write("Sequência PNG exportada pelo Kinesis Editor: $index quadros a ${"%.3f".format(java.util.Locale.ROOT, fps).trimEnd('0').trimEnd('.')} quadros por segundo, com canal alfa.\n".toByteArray())
+        zip.write("Sequência PNG exportada pelo Genesys Editor: $index quadros a ${"%.3f".format(java.util.Locale.ROOT, fps).trimEnd('0').trimEnd('.')} quadros por segundo, com canal alfa.\n".toByteArray())
         zip.closeEntry()
         zip.close()
     }

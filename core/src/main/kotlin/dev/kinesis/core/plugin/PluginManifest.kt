@@ -120,7 +120,7 @@ data class PluginManifest(
                 val p = (e as? JsonPrimitive)?.content ?: return@mapNotNull null
                 PluginPermission.fromId(p) ?: run {
                     errors += if (p.startsWith("net") || p.contains("internet") || p.contains("http")) {
-                        "o Kinesis funciona offline: não existe permissão de rede (\"$p\")"
+                        "o Genesys funciona offline: não existe permissão de rede (\"$p\")"
                     } else "permissão \"$p\" desconhecida"
                     null
                 }

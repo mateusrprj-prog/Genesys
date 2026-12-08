@@ -79,7 +79,7 @@ object AureaImport {
      * can store it; [Result.media] then says which asset each stored entry became. Without a sink the media files are
      * skipped (the project still references them).
      */
-    fun read(input: InputStream, generator: String = "Kinesis Editor", media: ((entry: String, data: InputStream) -> Unit)? = null): Result {
+    fun read(input: InputStream, generator: String = "Genesys Editor", media: ((entry: String, data: InputStream) -> Unit)? = null): Result {
         var data: ByteArray? = null
         var manifest: String? = null
         val others = mutableListOf<String>()
@@ -123,7 +123,7 @@ object AureaImport {
         override fun close() = Unit
     }
 
-    fun read(bytes: ByteArray, generator: String = "Kinesis Editor"): Result = read(ByteArrayInputStream(bytes), generator)
+    fun read(bytes: ByteArray, generator: String = "Genesys Editor"): Result = read(ByteArrayInputStream(bytes), generator)
 
     /** Parses the header and the section index of `project.aurea`, checking every CRC32. */
     fun parseSections(data: ByteArray): List<Section> {
@@ -248,7 +248,7 @@ object AureaImport {
             }
             if (spec == null) warnings += "\"${rec.name}\": objeto 3D não reconhecido, importado como cubo"
             if (spec != null && spec.faceColors.distinct().size > 1) {
-                warnings += "\"${rec.name}\": o Kinesis usa uma cor por objeto; foi usada a da primeira face"
+                warnings += "\"${rec.name}\": o Genesys usa uma cor por objeto; foi usada a da primeira face"
             }
             layers += Layer(
                 id = Ids.newId(TimelineOps.prefixFor(LayerType.OBJECT3D), taken),
@@ -264,7 +264,7 @@ object AureaImport {
                 ),
             )
         }
-        if (approximateText) warnings += "texto 3D: o tamanho, a fonte e o chanfro são aproximados (a fonte do Kinesis é a padrão)"
+        if (approximateText) warnings += "texto 3D: o tamanho, a fonte e o chanfro são aproximados (a fonte do Genesys é a padrão)"
         if (layers.isEmpty()) warnings += "nenhuma camada pôde ser convertida"
         warnings += "rotação e keyframes dos objetos, efeitos e o campo de visão da câmera do Aurea ainda não são importados"
         return Result(project.copy(layers = layers), warnings)

@@ -534,8 +534,8 @@ class VideoExporter(
 }
 
 /**
- * Publishes an export where the user finds it: videos in Movies/Kinesis, GIFs in Pictures/Kinesis and PNG sequences
- * (zip) in Download/Kinesis.
+ * Publishes an export where the user finds it: videos in Movies/Genesys, GIFs in Pictures/Genesys and PNG sequences
+ * (zip) in Download/Genesys.
  */
 object VideoGallery {
     fun save(context: Context, file: File, displayName: String, mime: String = "video/mp4"): Uri? {
@@ -551,7 +551,7 @@ object VideoGallery {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/Kinesis")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/Genesys")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val resolver = context.contentResolver

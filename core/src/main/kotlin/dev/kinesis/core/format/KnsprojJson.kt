@@ -46,13 +46,13 @@ object KnsprojJson {
         val root = element as? JsonObject ?: throw KnsprojFormatException("project.json must contain a JSON object")
         val format = (root["format"] as? JsonPrimitive)?.content
         if (format != FORMAT_ID) {
-            throw KnsprojFormatException("Not a Kinesis project: \"format\" must be \"$FORMAT_ID\" (found ${format ?: "nothing"})")
+            throw KnsprojFormatException("Not a Genesys project: \"format\" must be \"$FORMAT_ID\" (found ${format ?: "nothing"})")
         }
         val version = (root["formatVersion"] as? JsonPrimitive)?.intOrNull
             ?: throw KnsprojFormatException("\"formatVersion\" is missing or not an integer")
         if (version > FORMAT_VERSION) {
             throw KnsprojFormatException(
-                "This project uses format version $version, but this version of Kinesis reads up to $FORMAT_VERSION. Update Kinesis to open it.",
+                "This project uses format version $version, but this version of Genesys reads up to $FORMAT_VERSION. Update Genesys to open it.",
             )
         }
         if (version < 1) throw KnsprojFormatException("Invalid formatVersion $version")

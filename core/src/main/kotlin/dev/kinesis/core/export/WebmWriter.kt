@@ -38,7 +38,7 @@ class WebmWriter(file: File, private val width: Int, private val height: Int, pr
         segmentDataStart = raf.filePointer
         val info = concat(
             uint(0x2AD7B1, 1_000_000),
-            string(0x4D80, "Kinesis Editor"), string(0x5741, "Kinesis Editor"),
+            string(0x4D80, "Genesys Editor"), string(0x5741, "Genesys Editor"),
         )
         // Duration as a float64, patched on close: write the Info element by hand to know its position.
         val durationEl = concat(id(0x4489), size(8), ByteArray(8))

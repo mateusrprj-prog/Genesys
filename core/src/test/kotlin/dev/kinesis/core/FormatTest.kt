@@ -95,7 +95,7 @@ class FormatTest {
     @Test
     fun rejectsNewerVersionsAndForeignDocuments() {
         expectFormatError("""{"format":"knsproj","formatVersion":99,"composition":{}}""", "version 99")
-        expectFormatError("""{"format":"other","formatVersion":1}""", "Not a Kinesis project")
+        expectFormatError("""{"format":"other","formatVersion":1}""", "Not a Genesys project")
         expectFormatError("""[1,2]""", "JSON object")
         expectFormatError("""{"format":"knsproj","formatVersion":1,"composition":{"background":"blue"}}""", "invalid colour")
         expectFormatError(

@@ -167,7 +167,7 @@ class FrameExporter(private val assets: AssetManager, private val files: AssetFi
     }
 
     private inner class PngSink(out: File, title: String, fps: Double) : FrameSink {
-        private val seq = PngSequenceWriter(out.outputStream(), title.replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').ifEmpty { "kinesis" }.take(40), fps)
+        private val seq = PngSequenceWriter(out.outputStream(), title.replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').ifEmpty { "genesys" }.take(40), fps)
         override fun add(bitmap: Bitmap, argb: IntArray, timeUs: Long) = seq.addFrame(png(bitmap))
         override fun finish() = seq.close()
         override fun abort() = seq.close()

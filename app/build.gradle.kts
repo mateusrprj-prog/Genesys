@@ -11,7 +11,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "io.github.gustajunq.kinesis"
+        applicationId = "app.genesys"
         minSdk = 26
         targetSdk = 35
         versionCode = 20

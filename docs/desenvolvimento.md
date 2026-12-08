@@ -1,4 +1,8 @@
-# Desenvolvimento do Kinesis
+# Desenvolvimento do Genesys
+
+> O Genesys é baseado no Kinesis Editor, de GustaJunq, licenciado sob GPL-3.0. Este documento é a documentação de
+> desenvolvimento original do Kinesis, adaptada: nomes de pastas, variáveis de ambiente (`KINESIS_*`) e o nome do
+> artefato de CI (`kinesis-debug-apk`) ainda refletem a origem e serão renomeados em passos futuros.
 
 Como compilar, testar e entender o código. Para baixar e usar o app, veja o [README](../README.md).
 
@@ -11,8 +15,8 @@ Requisitos:
 - Aparelho ou emulador com **Android 8.0 (API 26)** ou mais recente e **OpenGL ES 3.0**
 
 ```bash
-git clone https://github.com/gustajunq/kinesis.git
-cd kinesis
+git clone https://github.com/mateusrprj-prog/Genesys.git
+cd Genesys
 ./gradlew :app:assembleDebug        # APK em app/build/outputs/apk/debug/
 ./gradlew :app:installDebug         # instala no aparelho conectado (adb)
 ```
@@ -42,7 +46,7 @@ Abra o Claude Code na raiz do repositório e peça, por exemplo:
 
 O Claude interpreta o pedido, cria a composição, gera camadas, keyframes, materiais e luzes, valida o projeto contra o
 schema oficial com a CLI e entrega `generated/<nome>.knsproj`. Copie o arquivo para o celular e importe-o na tela
-inicial do Kinesis. A skill roda localmente e não depende de nenhum serviço do Kinesis — e o app Android não contém
+inicial do Genesys. A skill roda localmente e não depende de nenhum serviço do Genesys — e o app Android não contém
 nenhuma integração com IA.
 
 ## CLI `knsproj`
@@ -65,7 +69,7 @@ usadas pelo schema oficial; com o pacote `jsonschema` instalado, `--engine jsons
 ## Arquitetura
 
 ```
-kinesis/
+genesys/
 ├── core/        Kotlin/JVM puro (sem Android): modelo, motor de animação, avaliação de cena,
 │                formato .knsproj, validador, operações de timeline, undo, malhas e leitor glTF,
 │                motor de expressões (pacote expr, interpretador Rhino embutido)
@@ -98,7 +102,7 @@ kinesis/
   onde parou) e unido com `MediaMuxer` sem recodificar.
 - **Armazenamento:** cada projeto é uma pasta com `project.json` + `assets/` em `files/projects/`; toda gravação é
   atômica (`arquivo temporário → fsync → rename`) e mantém `project.json.bak`, as últimas 10 versões em `.snapshots/` e,
-  opcionalmente, uma cópia `.knsproj` em `Documentos/Kinesis`.
+  opcionalmente, uma cópia `.knsproj` em `Documentos/Genesys`.
 
 ## Núcleo nativo (Rust)
 
@@ -131,7 +135,7 @@ põe o resultado como nova camada acima da original, que fica oculta (um passo d
   na prévia; a pirâmide da câmera, o quadro da composição e os eixos são desenhados no overlay. `editorView` é salvo no projeto, mas
   mudar a vista não entra no histórico (desfazer/refazer preservam a vista atual).
 - **Real Camera** (`core/edit/RealCamera.kt`, `sensors/RealCameraSensor.kt`, `ui/editor/RealCameraController.kt`): a orientação do celular
-  (matriz dispositivo→mundo) vira a rotação da câmera Kinesis por `C·(R0ᵀ·R)·C` com `C = diag(1,−1,−1)`; intensidade escala o ângulo
+  (matriz dispositivo→mundo) vira a rotação da câmera Genesys por `C·(R0ᵀ·R)·C` com `C = diag(1,−1,−1)`; intensidade escala o ângulo
   do eixo-ângulo; travas zeram componentes do Euler relativo. A pose ao vivo só alimenta a prévia; o projeto muda uma vez, ao parar.
   Suavização gaussiana sem atraso e simplificação Ramer–Douglas–Peucker entram antes dos keyframes (`splice` troca só o trecho gravado).
 - **Pincel de recorte** (`core/video/RotoOps.kt`, `RotoPropagator.kt`, `media/RotoBrushSession.kt`, `ui/editor/RotoBrushUi.kt`): os quadros do

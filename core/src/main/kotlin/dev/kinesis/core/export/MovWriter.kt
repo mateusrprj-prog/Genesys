@@ -83,12 +83,12 @@ class MovWriter(file: File, private val width: Int, private val height: Int, fps
         }
         val hdlr = box("hdlr") { d ->
             d.writeInt(0); d.write("mhlr".toByteArray()); d.write("vide".toByteArray()); d.write(ByteArray(12))
-            val name = "Kinesis video".toByteArray(); d.writeByte(name.size); d.write(name)
+            val name = "Genesys video".toByteArray(); d.writeByte(name.size); d.write(name)
         }
         val vmhd = box("vmhd") { d -> d.writeInt(1); d.writeShort(0x40); d.write(ByteArray(6)) }
         val dhdlr = box("hdlr") { d ->
             d.writeInt(0); d.write("dhlr".toByteArray()); d.write("alis".toByteArray()); d.write(ByteArray(12))
-            val name = "Kinesis data".toByteArray(); d.writeByte(name.size); d.write(name)
+            val name = "Genesys data".toByteArray(); d.writeByte(name.size); d.write(name)
         }
         val dinf = box("dinf") { d -> d.write(box("dref") { r -> r.writeInt(0); r.writeInt(1); r.write(box("alis") { a -> a.writeInt(1) }) }) }
         val entry = box("png ") { d ->

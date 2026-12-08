@@ -184,7 +184,7 @@ class ProjectStore(private val context: Context) {
         try {
             val stored = HashMap<String, File>()
             val result = try {
-                AureaImport.read(input, "Kinesis Editor ${BuildConfig.VERSION_NAME}") { entry, data ->
+                AureaImport.read(input, "Genesys Editor ${BuildConfig.VERSION_NAME}") { entry, data ->
                     val f = File(media, "${stored.size}")
                     f.outputStream().use { data.copyTo(it, 64 * 1024) }
                     stored[entry] = f
@@ -397,7 +397,7 @@ class ProjectStore(private val context: Context) {
     // ------------------------------------------------------------------ copy in a user-visible folder
 
     /**
-     * Writes the project as a `.knsproj` into `Documents/Kinesis` (Android 11+) or `Download/Kinesis` (Android 10),
+     * Writes the project as a `.knsproj` into `Documents/Genesys` (Android 11+) or `Download/Genesys` (Android 10),
      * where it survives uninstalling the app. The same file is overwritten on later calls. Returns false when not
      * possible (older Android, storage refused).
      */
@@ -413,16 +413,16 @@ class ProjectStore(private val context: Context) {
                 // Deleted by the user or no longer ours (e.g. after reinstalling): create a new file below.
             }
         }
-        val title = load(id).meta.title.ifBlank { "Kinesis" }.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").take(60)
+        val title = load(id).meta.title.ifBlank { "Genesys" }.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").take(60)
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, "$title-${id.take(8)}.knsproj")
             put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
         }
         val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS + "/Kinesis")
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS + "/Genesys")
             MediaStore.Files.getContentUri("external")
         } else {
-            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Kinesis")
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Genesys")
             MediaStore.Downloads.EXTERNAL_CONTENT_URI
         }
         val uri = resolver.insert(collection, values) ?: return false

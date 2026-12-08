@@ -13,7 +13,7 @@
     <string name="align_left">Esquerda</string>
     <string name="align_right">Direita</string>
     <string name="alignment">Alinhamento</string>
-    <string name="app_name">Kinesis</string>
+    <string name="app_name">Genesys</string>
     <string name="apply">Aplicar</string>
     <string name="aspect_ratio">Proporção</string>
     <string name="back">Voltar</string>
@@ -37,7 +37,7 @@
     <string name="closed_path">Caminho fechado</string>
     <string name="color">Cor</string>
     <string name="create">Criar</string>
-    <string name="default_text">Kinesis</string>
+    <string name="default_text">Genesys</string>
     <string name="delete">Excluir</string>
     <string name="delete_project_message">Excluir \"%1$s\" e toda a sua mídia? Isso não pode ser desfeito.</string>
     <string name="delete_project_title">Excluir projeto</string>
@@ -58,7 +58,7 @@
     <string name="export_project_done">Projeto exportado</string>
     <string name="export_project_failed">Não foi possível exportar o projeto: %1$s</string>
     <string name="export_saved_file">Salvo em %1$s</string>
-    <string name="export_saved_gallery">Salvo em Filmes/Kinesis na galeria.</string>
+    <string name="export_saved_gallery">Salvo em Filmes/Genesys na galeria.</string>
     <string name="export_video">Exportar vídeo</string>
     <string name="exporting">Renderizando…</string>
     <string name="expr_back">Voltar aos keyframes</string>
@@ -407,7 +407,7 @@
     <string name="copy_layer_keyframes">Copiar todos os keyframes</string>
     <string name="version_restored">Versão restaurada (desfazer para voltar)</string>
     <string name="recovery_title">Continuar de onde parou?</string>
-    <string name="recovery_message">O Kinesis fechou inesperadamente com “%1$s” aberto. Seu trabalho foi salvo automaticamente.</string>
+    <string name="recovery_message">O Genesys fechou inesperadamente com “%1$s” aberto. Seu trabalho foi salvo automaticamente.</string>
     <string name="recovery_open">Abrir projeto</string>
     <string name="recovery_later">Agora não</string>
     <string name="settings_preview">Prévia</string>
@@ -418,9 +418,9 @@
     <string name="settings_proxies">Proxies leves para vídeos pesados</string>
     <string name="settings_proxies_hint">Cria cópias pequenas em segundo plano para uma prévia mais fluida. A exportação usa os originais.</string>
     <string name="settings_safety">Segurança do projeto</string>
-    <string name="settings_mirror">Copiar para Documentos/Kinesis</string>
+    <string name="settings_mirror">Copiar para Documentos/Genesys</string>
     <string name="settings_mirror_hint">Mantém um .knsproj de cada projeto numa pasta visível, que sobrevive à reinstalação do app.</string>
-    <string name="settings_snapshots_hint">O Kinesis salva a cada alteração e guarda as últimas 10 versões de cada projeto (Composição ▸ Versões salvas).</string>
+    <string name="settings_snapshots_hint">O Genesys salva a cada alteração e guarda as últimas 10 versões de cada projeto (Composição ▸ Versões salvas).</string>
     <string name="saved_versions">Versões salvas</string>
     <string name="saved_versions_empty">Nenhuma versão ainda. Uma é salva a cada poucos minutos enquanto você edita.</string>
     <string name="restore">Restaurar</string>
@@ -442,7 +442,7 @@
     <string name="captions_no_source">Adicione uma camada de vídeo ou áudio com fala para gerar legendas.</string>
     <string name="captions_source">Camada</string>
     <string name="captions_language">Idioma falado</string>
-    <string name="captions_need_model">O reconhecimento roda no seu aparelho. Ele precisa de um modelo de fala, baixado uma única vez (a única vez em que o Kinesis usa a internet) ou importado de um arquivo. Modelos maiores são mais precisos e mais lentos.</string>
+    <string name="captions_need_model">O reconhecimento roda no seu aparelho. Ele precisa de um modelo de fala, baixado uma única vez (a única vez em que o Genesys usa a internet) ou importado de um arquivo. Modelos maiores são mais precisos e mais lentos.</string>
     <string name="captions_download_model">%1$s · %2$d MB</string>
     <string name="captions_import_model">Importar arquivo de modelo (ggml .bin)</string>
     <string name="captions_downloading">Baixando o modelo %1$s…</string>
@@ -511,7 +511,7 @@
     <string name="stabilize_license">Usa vid.stab (GPL-2.0 ou posterior).</string>
     <string name="stabilize_start">Estabilizar</string>
     <string name="third_party_licenses">Licenças de terceiros</string>
-    <string name="third_party_intro">Componentes de código aberto incluídos no Kinesis, com suas licenças.</string>
+    <string name="third_party_intro">Componentes de código aberto incluídos no Genesys, com suas licenças.</string>
     <string name="license_vidstab">vid.stab (estabilização de vídeo) — GPL-2.0+</string>
     <string name="license_gpl3">GNU General Public License 3.0</string>
     <string name="license_mediapipe">MediaPipe e seus modelos Selfie Segmentation e Magic Touch — Apache-2.0</string>
