@@ -284,8 +284,11 @@ fun Timeline(
                         onEditMarker = onEditMarker,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    // Timecode over the playhead: it follows the playhead (centred on it once the track scrolls,
-                    // flush with the left edge at 00:00:00, where the playhead itself starts at the lane edge).
+                    // Timecode over the playhead: always centred on it, from 00:00:00 on — the
+                    // pill may hang half its width over the layer-name column at the very start,
+                    // which is what keeps the number glued to the pointer (see V5: the old
+                    // coerceIn(0f, …) pinned the pill to the lane edge for the first half-pill
+                    // of travel, ~19 frames at this zoom, while the pointer moved on).
                     // onSizeChanged sits last so the measured width is the whole pill (text + paddings), which is
                     // what the centring maths needs.
                     var timecodeW by remember { mutableIntStateOf(0) }
@@ -293,7 +296,7 @@ fun Timeline(
                         formatTimecode(time, fps), style = KType.MonoLarge, color = KColors.TextPrimary,
                         modifier = Modifier.align(Alignment.TopStart)
                             .offset {
-                                val x = (scale.xOf(time) - timecodeW / 2f).coerceIn(0f, (trackWidthPx - timecodeW).coerceAtLeast(0f))
+                                val x = (scale.xOf(time) - timecodeW / 2f).coerceIn(-timecodeW / 2f, (trackWidthPx - timecodeW).coerceAtLeast(0f))
                                 IntOffset(x.roundToInt(), 0)
                             }
                             .padding(top = 2.dp)

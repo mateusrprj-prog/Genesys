@@ -724,7 +724,9 @@ fun ExportDialog(vm: EditorViewModel, project: KnsProject, state: ExportUiState,
     val hasAudio = remember(project) { dev.kinesis.core.scene.AudioPlan.clips(project).isNotEmpty() }
     AlertDialog(
         onDismissRequest = { if (state !is ExportUiState.Running) onDismiss() },
-        title = { Text(stringResource(R.string.export_video)) },
+        title = {
+            Text(stringResource(if (state is ExportUiState.Running && state.preRenderTimeline) R.string.prerender_timeline else R.string.export_video))
+        },
         confirmButton = {
             when (state) {
                 is ExportUiState.Idle -> Button(onClick = {
@@ -829,7 +831,11 @@ fun ExportDialog(vm: EditorViewModel, project: KnsProject, state: ExportUiState,
                         Text(stringResource(R.string.export_info, "%.1f".format(comp.duration), comp.fps.roundToInt()), fontSize = 12.sp, color = KColors.TextSecondary)
                     }
                     is ExportUiState.Running -> {
-                        Text(stringResource(if (state.preRender) R.string.prerendering else R.string.exporting))
+                        Text(stringResource(when {
+                            state.preRenderTimeline -> R.string.prerendering_timeline
+                            state.preRender -> R.string.prerendering
+                            else -> R.string.exporting
+                        }))
                         LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
                         val eta = state.etaSeconds?.let { stringResource(R.string.export_eta, formatDuration(it)) }
                         Text("${(state.progress * 100).roundToInt()}%" + (eta?.let { "  ·  $it" } ?: ""), color = KColors.TextSecondary)

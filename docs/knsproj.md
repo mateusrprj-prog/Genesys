@@ -674,6 +674,16 @@ Tabela completa (gerada a partir do registro de efeitos do core):
 |  |  | `rayCount` | `4` | inteiro 2..8 |
 |  |  | `angle` | `0` | -3600..3600 ° |
 |  |  | `glintColor` | `#FFFFFF` | cor |
+| `impactFlash` (Flash de impacto) | Cor e luz | `flashColor` | `#FFFFFF` | cor |
+|  |  | `intensity` | `1` | 0..4 × |
+|  |  | `threshold` | `0` | 0..1 % |
+|  |  | `softness` | `0.2` | 0..1 % |
+| `lightLeak` (Vazamento de luz) | Cor e luz | `leakColor` | `#FF7A2A` | cor |
+|  |  | `intensity` | `0.8` | 0..2 × |
+|  |  | `angle` | `-45` | -3600..3600 ° |
+|  |  | `spread` | `0.6` | 0..1 % |
+|  |  | `speed` | `0.2` | 0..2 |
+|  |  | `animate` | `true` | `true`/`false` (estático) |
 | `blur` (Desfoque gaussiano) | Desfoque e nitidez | `radius` | `12` | 0..500 px |
 | `sharpen` (Nitidez) | Desfoque e nitidez | `amount` | `0.5` | 0..5 × |
 |  |  | `radius` | `1.5` | 0.5..20 px |
@@ -747,6 +757,21 @@ Tabela completa (gerada a partir do registro de efeitos do core):
 |  |  | `specular` | `0.5` | 0..1 % |
 |  |  | `roughness` | `0.025` | 0.001..0.5 |
 |  |  | `metal` | `1` | 0..1 % |
+| `waveWarp` (Onda) | Distorção | `waveType` | `"sine"` | `sine`, `triangle`, `square` (estático) |
+|  |  | `angle` | `0` | -3600..3600 ° |
+|  |  | `wavelength` | `60` | 4..1000 px |
+|  |  | `amplitude` | `10` | 0..500 px |
+|  |  | `speed` | `1` | -10..10 |
+|  |  | `phase` | `0` | -3600..3600 ° |
+| `shockwave` (Onda de choque) | Distorção | `center` | `[0, 0]` | `[x, y]` px relativos à origem da camada |
+|  |  | `speed` | `0.5` | 0..2 |
+|  |  | `amplitude` | `30` | 0..200 px |
+|  |  | `ringWidth` | `40` | 4..400 px |
+|  |  | `phase` | `0` | -3600..3600 ° |
+| `kaleidoscope` (Caleidoscópio) | Distorção | `segments` | `6` | inteiro 2..16 |
+|  |  | `center` | `[0, 0]` | `[x, y]` px relativos à origem da camada |
+|  |  | `rotation` | `0` | -3600..3600 ° |
+|  |  | `zoom` | `1` | 0.5..4 × |
 | `autoShake` (Tremor automático) | Movimentar e transformar | `amplitude` | `10` | 0..1000 px |
 |  |  | `frequency` | `8` | 0..60 Hz |
 |  |  | `axes` | `"xy"` | `xy`, `x`, `y` (estático) |
@@ -771,6 +796,10 @@ Tabela completa (gerada a partir do registro de efeitos do core):
 |  |  | `phase` | `0` | -3600..3600 ° |
 | `scaleAssist` (Multiplicador de escala) | Movimentar e transformar | `scale` | `1` | 0..100 % |
 |  |  | `axis` | `"both"` | `both`, `x`, `y` (estático) |
+| `zoomPunch` (Soco de zoom) | Movimentar e transformar | `amount` | `0.3` | 0..1 % |
+|  |  | `frequency` | `2` | 0..60 Hz |
+|  |  | `phase` | `0` | -3600..3600 ° |
+|  |  | `center` | `[0, 0]` | `[x, y]` px relativos à origem da camada |
 | `pixelate` (Pixelizar) | Estilizar | `size` | `16` | 1..1000 px |
 | `dropShadow` (Sombra) | Estilizar | `color` | `#000000` | cor |
 |  |  | `opacity` | `0.6` | 0..1 % |
@@ -833,6 +862,20 @@ Tabela completa (gerada a partir do registro de efeitos do core):
 |  |  | `specular` | `1` | 0..1 % |
 |  |  | `roughness` | `0.025` | 0.001..0.5 |
 |  |  | `metal` | `1` | 0..1 % |
+| `speedLines` (Linhas de velocidade) | Estilizar | `center` | `[0, 0]` | `[x, y]` px relativos à origem da camada |
+|  |  | `lines` | `60` | inteiro 8..200 |
+|  |  | `length` | `0.8` | 0.05..1 |
+|  |  | `thickness` | `2` | 0.5..8 px |
+|  |  | `speed` | `1` | -10..10 |
+|  |  | `lineColor` | `#FFFFFF` | cor |
+|  |  | `amount` | `0.7` | 0..1 % |
+| `crossHatch` (Hachura mangá) | Estilizar | `spacing` | `8` | 2..64 px |
+|  |  | `angle` | `0` | -3600..3600 ° |
+|  |  | `lineWidth` | `1.5` | 0.5..8 px |
+|  |  | `darkness` | `0.8` | 0..1 % |
+|  |  | `invert` | `false` | `true`/`false` (estático) |
+| `cinemaBars` (Barras de cinema) | Estilizar | `height` | `0.12` | 0..0.4 % |
+|  |  | `barColor` | `#000000` | cor |
 | `blockGlitch` (Glitch em blocos) | Glitch | `blockSize` | `48` | 4..2000 px |
 |  |  | `intensity` | `0.5` | 0..1 % |
 |  |  | `rate` | `8` | 0..60 Hz |
@@ -877,6 +920,15 @@ Tabela completa (gerada a partir do registro de efeitos do core):
 |  |  | `blockSize` | `32` | 4..500 px |
 |  |  | `shakeAmount` | `12` | 0..200 px |
 |  |  | `seed` | `0` | inteiro 0..99999 |
+| `sliceGlitch` (Fatias glitch) | Glitch | `sliceHeight` | `24` | 4..200 px |
+|  |  | `amount` | `0.6` | 0..1 % |
+|  |  | `speed` | `3` | 0..10 |
+|  |  | `rgbSplit` | `6` | 0..64 px |
+|  |  | `seed` | `0` | inteiro 0..99999 |
+| `moshGlitch` (Datamosh) | Glitch | `blockSize` | `32` | 8..256 px |
+|  |  | `amount` | `0.6` | 0..1 % |
+|  |  | `speed` | `2` | 0..10 |
+|  |  | `seed` | `0` | inteiro 0..99999 |
 | `findEdges` (Encontrar bordas) | Desenho e borda | `strength` | `1` | 0..5 × |
 |  |  | `invert` | `false` | `true`/`false` (estático) |
 | `outline` (Contorno) | Desenho e borda | `color` | `#FFFFFF` | cor |
@@ -888,6 +940,11 @@ Tabela completa (gerada a partir do registro de efeitos do core):
 |  |  | `distance` | `2` | 0.5..50 px |
 | `sketch` (Esboço) | Desenho e borda | `strength` | `1` | 0..5 × |
 |  |  | `colored` | `false` | `true`/`false` (estático) |
+| `neonEdge` (Borda neon) | Desenho e borda | `edgeColor` | `#00FFFF` | cor |
+|  |  | `threshold` | `0.15` | 0..1 % |
+|  |  | `thickness` | `2` | 1..8 px |
+|  |  | `intensity` | `1.5` | 0..4 × |
+|  |  | `glow` | `0.5` | 0..1 % |
 | `fractalNoise` (Ruído fractal) | Procedimental | `scale` | `200` | 1..4000 px |
 |  |  | `complexity` | `4` | inteiro 1..8 |
 |  |  | `evolution` | `0` | -3600..3600 ° |

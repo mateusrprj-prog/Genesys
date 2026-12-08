@@ -438,6 +438,12 @@
     <string name="prerender_layer">Pré-renderizar esta camada</string>
     <string name="prerender_layer_name">%1$s (pré-renderizada)</string>
     <string name="prerender_done">Camada pré-renderizada: a original fica oculta logo abaixo. Exporte de novo.</string>
+    <string name="prerender_timeline">Pré-renderizar timeline</string>
+    <string name="prerender_timeline_done">Pré-render pronto: o preview agora usa o cache.</string>
+    <string name="prerender_timeline_stale">O pré-render está desatualizado: edite e renderize de novo.</string>
+    <string name="prerender_timeline_clear">Limpar pré-render</string>
+    <string name="prerender_timeline_again">Pré-renderizar novamente</string>
+    <string name="prerendering_timeline">Pré-renderizando a timeline…</string>
 
     <!-- Legendas (Whisper, no aparelho) -->
     <string name="captions">Legendas</string>

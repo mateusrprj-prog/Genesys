@@ -868,6 +868,90 @@
       ]
     },
     {
+      "id": "impactFlash",
+      "category": "colorLight",
+      "pt": "Flash de impacto",
+      "en": "Impact Flash",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "flashColor",
+          "type": "color",
+          "default": "#FFFFFF"
+        },
+        {
+          "name": "intensity",
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 4
+        },
+        {
+          "name": "threshold",
+          "type": "number",
+          "default": 0,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "softness",
+          "type": "number",
+          "default": 0.2,
+          "min": 0,
+          "max": 1
+        }
+      ]
+    },
+    {
+      "id": "lightLeak",
+      "category": "colorLight",
+      "pt": "Vazamento de luz",
+      "en": "Light Leak",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "leakColor",
+          "type": "color",
+          "default": "#FF7A2A"
+        },
+        {
+          "name": "intensity",
+          "type": "number",
+          "default": 0.8,
+          "min": 0,
+          "max": 2
+        },
+        {
+          "name": "angle",
+          "type": "number",
+          "default": -45,
+          "min": -3600,
+          "max": 3600
+        },
+        {
+          "name": "spread",
+          "type": "number",
+          "default": 0.6,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "speed",
+          "type": "number",
+          "default": 0.2,
+          "min": 0,
+          "max": 2
+        },
+        {
+          "name": "animate",
+          "type": "boolean",
+          "default": true
+        }
+      ]
+    },
+    {
       "id": "blur",
       "category": "blurSharpen",
       "pt": "Desfoque gaussiano",
@@ -1494,6 +1578,136 @@
       ]
     },
     {
+      "id": "waveWarp",
+      "category": "distort",
+      "pt": "Onda",
+      "en": "Wave Warp",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "waveType",
+          "type": "choice",
+          "default": "sine",
+          "choices": ["sine", "triangle", "square"]
+        },
+        {
+          "name": "angle",
+          "type": "number",
+          "default": 0,
+          "min": -3600,
+          "max": 3600
+        },
+        {
+          "name": "wavelength",
+          "type": "number",
+          "default": 60,
+          "min": 4,
+          "max": 1000
+        },
+        {
+          "name": "amplitude",
+          "type": "number",
+          "default": 10,
+          "min": 0,
+          "max": 500
+        },
+        {
+          "name": "speed",
+          "type": "number",
+          "default": 1,
+          "min": -10,
+          "max": 10
+        },
+        {
+          "name": "phase",
+          "type": "number",
+          "default": 0,
+          "min": -3600,
+          "max": 3600
+        }
+      ]
+    },
+    {
+      "id": "shockwave",
+      "category": "distort",
+      "pt": "Onda de choque",
+      "en": "Shockwave",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "center",
+          "type": "point",
+          "default": [0, 0]
+        },
+        {
+          "name": "speed",
+          "type": "number",
+          "default": 0.5,
+          "min": 0,
+          "max": 2
+        },
+        {
+          "name": "amplitude",
+          "type": "number",
+          "default": 30,
+          "min": 0,
+          "max": 200
+        },
+        {
+          "name": "ringWidth",
+          "type": "number",
+          "default": 40,
+          "min": 4,
+          "max": 400
+        },
+        {
+          "name": "phase",
+          "type": "number",
+          "default": 0,
+          "min": -3600,
+          "max": 3600
+        }
+      ]
+    },
+    {
+      "id": "kaleidoscope",
+      "category": "distort",
+      "pt": "Caleidoscópio",
+      "en": "Kaleidoscope",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "segments",
+          "type": "integer",
+          "default": 6,
+          "min": 2,
+          "max": 16
+        },
+        {
+          "name": "center",
+          "type": "point",
+          "default": [0, 0]
+        },
+        {
+          "name": "rotation",
+          "type": "number",
+          "default": 0,
+          "min": -3600,
+          "max": 3600
+        },
+        {
+          "name": "zoom",
+          "type": "number",
+          "default": 1,
+          "min": 0.5,
+          "max": 4
+        }
+      ]
+    },
+    {
       "id": "autoShake",
       "category": "motion",
       "pt": "Tremor automático",
@@ -1724,6 +1938,42 @@
           "type": "choice",
           "default": "both",
           "choices": ["both", "x", "y"]
+        }
+      ]
+    },
+    {
+      "id": "zoomPunch",
+      "category": "motion",
+      "pt": "Soco de zoom",
+      "en": "Zoom Punch",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "amount",
+          "type": "number",
+          "default": 0.3,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "frequency",
+          "type": "number",
+          "default": 2,
+          "min": 0,
+          "max": 60
+        },
+        {
+          "name": "phase",
+          "type": "number",
+          "default": 0,
+          "min": -3600,
+          "max": 3600
+        },
+        {
+          "name": "center",
+          "type": "point",
+          "default": [0, 0]
         }
       ]
     },
@@ -2252,6 +2502,126 @@
       ]
     },
     {
+      "id": "speedLines",
+      "category": "stylize",
+      "pt": "Linhas de velocidade",
+      "en": "Speed Lines",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "center",
+          "type": "point",
+          "default": [0, 0]
+        },
+        {
+          "name": "lines",
+          "type": "integer",
+          "default": 60,
+          "min": 8,
+          "max": 200
+        },
+        {
+          "name": "length",
+          "type": "number",
+          "default": 0.8,
+          "min": 0.05,
+          "max": 1
+        },
+        {
+          "name": "thickness",
+          "type": "number",
+          "default": 2,
+          "min": 0.5,
+          "max": 8
+        },
+        {
+          "name": "speed",
+          "type": "number",
+          "default": 1,
+          "min": -10,
+          "max": 10
+        },
+        {
+          "name": "lineColor",
+          "type": "color",
+          "default": "#FFFFFF"
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "default": 0.7,
+          "min": 0,
+          "max": 1
+        }
+      ]
+    },
+    {
+      "id": "crossHatch",
+      "category": "stylize",
+      "pt": "Hachura mangá",
+      "en": "Manga Cross-Hatch",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "spacing",
+          "type": "number",
+          "default": 8,
+          "min": 2,
+          "max": 64
+        },
+        {
+          "name": "angle",
+          "type": "number",
+          "default": 0,
+          "min": -3600,
+          "max": 3600
+        },
+        {
+          "name": "lineWidth",
+          "type": "number",
+          "default": 1.5,
+          "min": 0.5,
+          "max": 8
+        },
+        {
+          "name": "darkness",
+          "type": "number",
+          "default": 0.8,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "invert",
+          "type": "boolean",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "cinemaBars",
+      "category": "stylize",
+      "pt": "Barras de cinema",
+      "en": "Cinema Bars",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "height",
+          "type": "number",
+          "default": 0.12,
+          "min": 0,
+          "max": 0.4
+        },
+        {
+          "name": "barColor",
+          "type": "color",
+          "default": "#000000"
+        }
+      ]
+    },
+    {
       "id": "blockGlitch",
       "category": "glitch",
       "pt": "Glitch em blocos",
@@ -2650,6 +3020,89 @@
       ]
     },
     {
+      "id": "sliceGlitch",
+      "category": "glitch",
+      "pt": "Fatias glitch",
+      "en": "Slice Glitch",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "sliceHeight",
+          "type": "number",
+          "default": 24,
+          "min": 4,
+          "max": 200
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "default": 0.6,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "speed",
+          "type": "number",
+          "default": 3,
+          "min": 0,
+          "max": 10
+        },
+        {
+          "name": "rgbSplit",
+          "type": "number",
+          "default": 6,
+          "min": 0,
+          "max": 64
+        },
+        {
+          "name": "seed",
+          "type": "integer",
+          "default": 0,
+          "min": 0,
+          "max": 99999
+        }
+      ]
+    },
+    {
+      "id": "moshGlitch",
+      "category": "glitch",
+      "pt": "Datamosh",
+      "en": "Datamosh",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "blockSize",
+          "type": "number",
+          "default": 32,
+          "min": 8,
+          "max": 256
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "default": 0.6,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "speed",
+          "type": "number",
+          "default": 2,
+          "min": 0,
+          "max": 10
+        },
+        {
+          "name": "seed",
+          "type": "integer",
+          "default": 0,
+          "min": 0,
+          "max": 99999
+        }
+      ]
+    },
+    {
       "id": "findEdges",
       "category": "drawEdges",
       "pt": "Encontrar bordas",
@@ -2756,6 +3209,49 @@
           "name": "colored",
           "type": "boolean",
           "default": false
+        }
+      ]
+    },
+    {
+      "id": "neonEdge",
+      "category": "drawEdges",
+      "pt": "Borda neon",
+      "en": "Neon Edge",
+      "target": "any",
+      "needsBackdrop": false,
+      "params": [
+        {
+          "name": "edgeColor",
+          "type": "color",
+          "default": "#00FFFF"
+        },
+        {
+          "name": "threshold",
+          "type": "number",
+          "default": 0.15,
+          "min": 0,
+          "max": 1
+        },
+        {
+          "name": "thickness",
+          "type": "number",
+          "default": 2,
+          "min": 1,
+          "max": 8
+        },
+        {
+          "name": "intensity",
+          "type": "number",
+          "default": 1.5,
+          "min": 0,
+          "max": 4
+        },
+        {
+          "name": "glow",
+          "type": "number",
+          "default": 0.5,
+          "min": 0,
+          "max": 1
         }
       ]
     },

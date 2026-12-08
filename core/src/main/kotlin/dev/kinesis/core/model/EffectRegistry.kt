@@ -401,6 +401,28 @@ object EffectRegistry {
             num("angle", "Ângulo", "Angle", 0f, -3600f, 3600f, 0f, 360f, unit = ParamUnit.DEG),
             color("glintColor", "Cor do brilho", "Glint colour", Color.WHITE),
         ),
+        spec(
+            "impactFlash", EffectCategory.COLOR_LIGHT,
+            "Flash de impacto", "Impact Flash",
+            "Flash de luz para o tempo da batida, do brilho total aos realces.",
+            "Light flash for the beat, from full-frame to highlights only.",
+            color("flashColor", "Cor do flash", "Flash colour", Color.WHITE),
+            num("intensity", "Intensidade", "Intensity", 1f, 0f, 4f, 0f, 2f, unit = ParamUnit.MULTIPLIER),
+            num("threshold", "Limiar", "Threshold", 0f, 0f, 1f, unit = ParamUnit.PERCENT),
+            num("softness", "Suavidade", "Softness", 0.2f, 0f, 1f, unit = ParamUnit.PERCENT),
+        ),
+        spec(
+            "lightLeak", EffectCategory.COLOR_LIGHT,
+            "Vazamento de luz", "Light Leak",
+            "Luz quente vazando de uma borda, com deriva lenta quando animado.",
+            "Warm light leaking in from an edge, slowly drifting when animated.",
+            color("leakColor", "Cor da luz", "Light colour", Color(1f, 0.478f, 0.165f)),
+            num("intensity", "Intensidade", "Intensity", 0.8f, 0f, 2f, 0f, 1f, unit = ParamUnit.MULTIPLIER),
+            num("angle", "Direção", "Direction", -45f, -3600f, 3600f, 0f, 360f, unit = ParamUnit.DEG),
+            num("spread", "Alcance", "Reach", 0.6f, 0f, 1f, unit = ParamUnit.PERCENT),
+            num("speed", "Velocidade", "Speed", 0.2f, 0f, 2f, 0f, 1f),
+            bool("animate", "Animar", "Animate", true),
+        ),
 
         // Desfoque e nitidez
         spec(
@@ -539,6 +561,39 @@ object EffectRegistry {
             num("roughness", "Rugosidade", "Roughness", 0.025f, 0.001f, 0.5f),
             num("metal", "Metal", "Metal", 1f, 0f, 1f, unit = ParamUnit.PERCENT),
         ),
+        spec(
+            "waveWarp", EffectCategory.DISTORT,
+            "Onda", "Wave Warp",
+            "Distorce a camada com uma onda senoidal, triangular ou quadrada animada.",
+            "Warps the layer with an animated sine, triangle or square wave.",
+            choice("waveType", "Tipo de onda", "Wave type", "sine", c("sine", "Senoidal", "Sine"), c("triangle", "Triangular", "Triangle"), c("square", "Quadrada", "Square")),
+            num("angle", "Ângulo", "Angle", 0f, -3600f, 3600f, 0f, 360f, unit = ParamUnit.DEG),
+            px("wavelength", "Comprimento de onda", "Wavelength", 60f, 1000f, 200f, min = 4f),
+            px("amplitude", "Amplitude", "Amplitude", 10f, 500f, 100f),
+            num("speed", "Velocidade", "Speed", 1f, -10f, 10f, -2f, 2f),
+            num("phase", "Fase", "Phase", 0f, -3600f, 3600f, 0f, 360f, unit = ParamUnit.DEG),
+        ),
+        spec(
+            "shockwave", EffectCategory.DISTORT,
+            "Onda de choque", "Shockwave",
+            "Anel de choque que se expande do centro empurrando os pixels.",
+            "Shock ring expanding from the centre, pushing pixels outwards.",
+            point("center", "Centro", "Center"),
+            num("speed", "Velocidade", "Speed", 0.5f, 0f, 2f, 0f, 1f),
+            px("amplitude", "Amplitude", "Amplitude", 30f, 200f, 100f),
+            px("ringWidth", "Largura do anel", "Ring width", 40f, 400f, 120f, min = 4f),
+            num("phase", "Fase", "Phase", 0f, -3600f, 3600f, 0f, 360f, unit = ParamUnit.DEG),
+        ),
+        spec(
+            "kaleidoscope", EffectCategory.DISTORT,
+            "Caleidoscópio", "Kaleidoscope",
+            "Espelha a camada em leques ao redor do centro.",
+            "Mirrors the layer into wedges around the centre.",
+            int("segments", "Segmentos", "Segments", 6, 2, 16),
+            point("center", "Centro", "Center"),
+            num("rotation", "Rotação", "Rotation", 0f, -3600f, 3600f, 0f, 360f, unit = ParamUnit.DEG),
+            num("zoom", "Zoom", "Zoom", 1f, 0.5f, 4f, 0.5f, 2f, unit = ParamUnit.MULTIPLIER),
+        ),
 
         // Movimentar e transformar
         spec(
@@ -590,6 +645,16 @@ object EffectRegistry {
             "Multiplica a escala da camada em torno da origem; a escala pode ser animada (útil para elásticos e pulos).", "Multiplies the layer's scale around its origin; the scale can be animated (handy for springs and pops).",
             num("scale", "Escala", "Scale", 1f, 0f, 100f, 0f, 4f, ParamUnit.PERCENT),
             choice("axis", "Eixo", "Axis", "both", c("both", "X e Y", "X and Y"), c("x", "Só X", "X only"), c("y", "Só Y", "Y only")),
+        ),
+        spec(
+            "zoomPunch", EffectCategory.MOTION,
+            "Soco de zoom", "Zoom Punch",
+            "Zoom com ataque seco e decaimento a cada batida, em torno do centro.",
+            "Zoom with a sharp attack and decay on every beat, around the centre.",
+            num("amount", "Quantidade", "Amount", 0.3f, 0f, 1f, unit = ParamUnit.PERCENT),
+            num("frequency", "Frequência", "Frequency", 2f, 0f, 60f, 0f, 20f, unit = ParamUnit.HERTZ),
+            num("phase", "Fase", "Phase", 0f, -3600f, 3600f, 0f, 360f, unit = ParamUnit.DEG),
+            point("center", "Centro", "Center"),
         ),
 
         // Estilizar
@@ -716,6 +781,38 @@ object EffectRegistry {
             num("roughness", "Rugosidade", "Roughness", 0.025f, 0.001f, 0.5f),
             num("metal", "Metal", "Metal", 1f, 0f, 1f, unit = ParamUnit.PERCENT),
         ),
+        spec(
+            "speedLines", EffectCategory.STYLIZE,
+            "Linhas de velocidade", "Speed Lines",
+            "Linhas de ação de mangá irradiando do centro, animadas, sobre a camada.",
+            "Animated manga action lines radiating from the centre, over the layer.",
+            point("center", "Centro", "Center"),
+            int("lines", "Linhas", "Lines", 60, 8, 200),
+            num("length", "Comprimento", "Length", 0.8f, 0.05f, 1f),
+            px("thickness", "Espessura", "Thickness", 2f, 8f, 8f, min = 0.5f),
+            num("speed", "Velocidade", "Speed", 1f, -10f, 10f, -2f, 2f),
+            color("lineColor", "Cor da linha", "Line colour", Color.WHITE),
+            num("amount", "Quantidade", "Amount", 0.7f, 0f, 1f, unit = ParamUnit.PERCENT),
+        ),
+        spec(
+            "crossHatch", EffectCategory.STYLIZE,
+            "Hachura mangá", "Manga Cross-Hatch",
+            "Retícula de linhas diagonais cuja densidade segue a luminância, como no mangá.",
+            "Diagonal line screentone whose density follows luminance, like in manga.",
+            px("spacing", "Espaçamento", "Spacing", 8f, 64f, 24f, min = 2f),
+            num("angle", "Ângulo", "Angle", 0f, -3600f, 3600f, 0f, 360f, unit = ParamUnit.DEG),
+            px("lineWidth", "Espessura da linha", "Line width", 1.5f, 8f, 8f, min = 0.5f),
+            num("darkness", "Escuridão", "Darkness", 0.8f, 0f, 1f, unit = ParamUnit.PERCENT),
+            bool("invert", "Inverter", "Invert", false),
+        ),
+        spec(
+            "cinemaBars", EffectCategory.STYLIZE,
+            "Barras de cinema", "Cinema Bars",
+            "Barras pretas em cima e embaixo, formato letterbox.",
+            "Black bars top and bottom, letterbox format.",
+            num("height", "Altura", "Height", 0.12f, 0f, 0.4f, unit = ParamUnit.PERCENT),
+            color("barColor", "Cor da barra", "Bar colour", Color.BLACK),
+        ),
 
         // Glitch
         spec(
@@ -795,6 +892,27 @@ object EffectRegistry {
             px("shakeAmount", "Tremor", "Shake amount", 12f, 200f, 60f),
             seed(),
         ),
+        spec(
+            "sliceGlitch", EffectCategory.GLITCH,
+            "Fatias glitch", "Slice Glitch",
+            "Faixas horizontais deslocadas com separação RGB, trocando com o tempo.",
+            "Horizontal bands shifted with RGB split, changing over time.",
+            px("sliceHeight", "Altura da fatia", "Slice height", 24f, 200f, 64f, min = 4f),
+            num("amount", "Quantidade", "Amount", 0.6f, 0f, 1f, unit = ParamUnit.PERCENT),
+            num("speed", "Velocidade", "Speed", 3f, 0f, 10f, 0f, 5f),
+            px("rgbSplit", "Separação RGB", "RGB split", 6f, 64f, 24f),
+            seed(),
+        ),
+        spec(
+            "moshGlitch", EffectCategory.GLITCH,
+            "Datamosh", "Datamosh",
+            "Blocos deslocados ao acaso com rastro, como datamosh.",
+            "Blocks shifted at random with a smear, like datamoshing.",
+            px("blockSize", "Tamanho do bloco", "Block size", 32f, 256f, 96f, min = 8f),
+            num("amount", "Quantidade", "Amount", 0.6f, 0f, 1f, unit = ParamUnit.PERCENT),
+            num("speed", "Velocidade", "Speed", 2f, 0f, 10f, 0f, 5f),
+            seed(),
+        ),
 
         // Desenho e borda
         spec(
@@ -823,6 +941,17 @@ object EffectRegistry {
             "Traço de lápis a partir das bordas.", "Pencil strokes from the edges.",
             num("strength", "Força", "Strength", 1f, 0f, 5f, 0f, 3f, ParamUnit.MULTIPLIER),
             bool("colored", "Colorido", "Coloured", false),
+        ),
+        spec(
+            "neonEdge", EffectCategory.DRAW_EDGES,
+            "Borda neon", "Neon Edge",
+            "Contornos em cor neon com halo, para personagens e títulos.",
+            "Contours in a neon colour with a halo, for characters and titles.",
+            color("edgeColor", "Cor da borda", "Edge colour", Color(0f, 1f, 1f)),
+            num("threshold", "Limiar", "Threshold", 0.15f, 0f, 1f, unit = ParamUnit.PERCENT),
+            px("thickness", "Espessura", "Thickness", 2f, 8f, 8f, min = 1f),
+            num("intensity", "Intensidade", "Intensity", 1.5f, 0f, 4f, 0f, 2f, unit = ParamUnit.MULTIPLIER),
+            num("glow", "Brilho do halo", "Halo glow", 0.5f, 0f, 1f, unit = ParamUnit.PERCENT),
         ),
 
         // Procedimental

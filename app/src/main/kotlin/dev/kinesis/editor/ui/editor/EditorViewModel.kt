@@ -37,6 +37,7 @@ import dev.kinesis.editor.data.ProjectStore
 import dev.kinesis.editor.media.AudioMixer
 import dev.kinesis.editor.media.ExportCancelled
 import dev.kinesis.core.edit.PreRender
+import dev.kinesis.core.edit.TimelineProxy
 import dev.kinesis.core.edit.MediaSwap
 import dev.kinesis.core.model.LayerType
 import dev.kinesis.editor.media.BackgroundRemoval
@@ -85,8 +86,8 @@ import kotlin.math.abs
 
 sealed class ExportUiState {
     data object Idle : ExportUiState()
-    /** [etaSeconds]: estimated time left, once known. [preRender]: rendering one layer instead of the video. */
-    data class Running(val progress: Float, val etaSeconds: Double? = null, val preRender: Boolean = false) : ExportUiState()
+    /** [etaSeconds]: estimated time left, once known. [preRender]: rendering one layer instead of the video. [preRenderTimeline]: rendering the whole timeline into the playback cache. */
+    data class Running(val progress: Float, val etaSeconds: Double? = null, val preRender: Boolean = false, val preRenderTimeline: Boolean = false) : ExportUiState()
     data class Done(val file: File, val galleryUri: Uri?, val mime: String = "video/mp4") : ExportUiState()
     /** Where it stopped ([time], [layerId]) when known; the finished blocks are kept for the next try. */
     data class Failed(
@@ -162,6 +163,18 @@ class EditorViewModel(app: Application, val projectId: String) : AndroidViewMode
     /** Bumped when asset files change so the renderer reloads them. */
     private val _mediaRevision = MutableStateFlow(0)
     val mediaRevision: StateFlow<Int> = _mediaRevision.asStateFlow()
+
+    /** Counts project edits (edit/undo/redo all funnel through [apply]): the timeline proxy is only valid for one revision. */
+    private val _projectRevision = MutableStateFlow(0)
+    val projectRevision: StateFlow<Int> = _projectRevision.asStateFlow()
+
+    /** The rendered timeline cache for playback, if any (its revision decides whether it is still valid). */
+    private val _timelineProxy = MutableStateFlow<TimelineProxy?>(null)
+    val timelineProxy: StateFlow<TimelineProxy?> = _timelineProxy.asStateFlow()
+
+    /** The timeline proxy, only when it matches the current project (and its file still exists). */
+    fun activeTimelineProxy(): TimelineProxy? =
+        _timelineProxy.value?.takeIf { it.revision == _projectRevision.value && it.file.isFile }
 
     /** Bumped when decoded audio becomes available (timeline waveforms). */
     private val _audioRevision = MutableStateFlow(0)
@@ -404,7 +417,11 @@ class EditorViewModel(app: Application, val projectId: String) : AndroidViewMode
     }
 
     private fun apply(p: KnsProject) {
+        val prev = _project.value
         _project.value = p
+        // The timeline proxy only cares about the composition: moving the editor camera (which apply()
+        // persists into editorView) must not invalidate the cache.
+        if (p.copy(editorView = prev.editorView) != prev) _projectRevision.value++
         dirty = true
         _canUndo.value = history.canUndo
         _canRedo.value = history.canRedo
@@ -1309,6 +1326,51 @@ class EditorViewModel(app: Application, val projectId: String) : AndroidViewMode
                 tmp.delete()
             }
         }
+    }
+
+    /**
+     * Renders the whole timeline into a video cache so the preview plays it instead of composing the scene
+     * live (like Keyflow's pre-render). The file is never imported and never enters the project or an export;
+     * the audio keeps playing from the project, on the same playhead. Any edit invalidates the cache (see
+     * [projectRevision]) and the preview goes back to live on its own.
+     */
+    fun preRenderTimeline() {
+        if (_export.value is ExportUiState.Running) return
+        val snapshot = current
+        val duration = snapshot.composition.duration
+        if (duration <= 0.0) return
+        pause()
+        exportCancelled = false
+        val app = getApplication<Application>()
+        _export.value = ExportUiState.Running(0f, preRender = true, preRenderTimeline = true)
+        exportJob = viewModelScope.launch {
+            val out = File(app.cacheDir, "prerender/timeline-$projectId.mp4").apply { parentFile?.mkdirs() }
+            try {
+                val eta = Eta()
+                withContext(exportDispatcher) {
+                    VideoExporter(app.assets, files, pcm).export(
+                        snapshot, ExportSettings(ExportResolution.ORIGINAL, ExportQuality.HIGH, includeAudio = false), out,
+                        { p -> _export.value = ExportUiState.Running(p, eta.update(p), preRender = true, preRenderTimeline = true) }, { exportCancelled },
+                        workDir = File(app.cacheDir, "export/$projectId-timeline"), range = 0.0..duration, packAlpha = false,
+                    )
+                }
+                _timelineProxy.value = TimelineProxy(out, 0.0..duration, _projectRevision.value, snapshot.composition.width, snapshot.composition.height)
+                _export.value = ExportUiState.Idle
+                notify(text(R.string.prerender_timeline_done))
+            } catch (e: ExportCancelled) {
+                out.delete()
+                _export.value = ExportUiState.Idle
+            } catch (e: Throwable) {
+                Log.e("Kinesis", "timeline pre-render failed", e)
+                _export.value = failure(e)
+            }
+        }
+    }
+
+    /** Drops the timeline pre-render cache (file and state); the preview goes back to live. */
+    fun clearTimelinePreRender() {
+        _timelineProxy.value?.file?.delete()
+        _timelineProxy.value = null
     }
 
     fun cancelExport() {

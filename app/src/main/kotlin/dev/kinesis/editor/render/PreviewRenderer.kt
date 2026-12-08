@@ -7,6 +7,7 @@ import android.opengl.GLSurfaceView
 import android.util.Log
 import dev.kinesis.core.model.KnsProject
 import dev.kinesis.core.edit.RealCamera
+import dev.kinesis.core.edit.TimelineProxy
 import dev.kinesis.core.scene.CameraState
 import dev.kinesis.core.scene.SceneEvaluator
 import dev.kinesis.core.scene.TimeSlice
@@ -34,6 +35,9 @@ data class PreviewState(
     val viewZoom: Float = 1f,
     val viewPanX: Float = 0f,
     val viewPanY: Float = 0f,
+    /** Timeline pre-render cache (V5): when set and the time is inside its range, the preview shows the cached
+     * frames instead of composing the scene live. Null means live preview. */
+    val proxy: TimelineProxy? = null,
 )
 
 /** Letterboxed area of the composition inside the view, in view pixels (origin top-left). */
@@ -91,6 +95,8 @@ class PreviewRenderer(
     private var viewH = 1
     private var mediaRevision = -1
     private var failed = false
+    /** The proxy the preview is showing (or showed last): when it changes, its decoder and cached frames are stale. */
+    private var proxySeen: TimelineProxy? = null
 
     // Rendered frames of the current project version (cleared by any edit): replaying or scrubbing back over
     // frames already seen costs a copy instead of a render.
@@ -144,6 +150,14 @@ class PreviewRenderer(
                 clearCache()
                 cacheProject = s.project
             }
+            // A new (or cleared) timeline proxy: the old decoder reads the old file, and the cached frames
+            // are from the old render — drop both, so the preview never shows a stale pre-render.
+            val proxy = s.proxy
+            if (proxy != proxySeen) {
+                res.videos.evict(TIMELINE_PROXY_ID)
+                clearCache()
+                proxySeen = proxy
+            }
             val p = s.project
             val vp = ViewportRect.fit(viewW, viewH, p.composition.width, p.composition.height, padding).zoomed(s.viewZoom, s.viewPanX, s.viewPanY)
             // Render at the on-screen size (never above the composition size); lighter while playing.
@@ -153,6 +167,16 @@ class PreviewRenderer(
             val key = FrameKey(Math.round(s.time * p.composition.fps), outW, outH, s.playing, s.quality3D, (s.editorCamera?.view?.m?.contentHashCode() ?: 0) * 31 + (s.livePose?.rotation?.hashCode() ?: 0))
             val cached = frameCache[key]
             val shown = if (cached != null) cached else {
+                // Timeline pre-render (V5): show the cached frame instead of composing live. A missing frame
+                // (decoder failed, file gone) falls back to the live render below.
+                val proxyTarget = proxy?.takeIf { s.time in it.range }?.let { px ->
+                    res.videos.beginFrame()
+                    val frame = res.videos.frame("timeline-proxy", TIMELINE_PROXY_ID, s.time)
+                    val target = frame?.let { comp.drawVideoFrame(it, outW, outH, px.width, px.height) }
+                    res.videos.endFrame()
+                    target
+                }
+                if (proxyTarget != null) remember(key, proxyTarget) else {
                 val scene = SceneEvaluator.evaluate(s.livePose?.let { RealCamera.withLivePose(p, it) } ?: p, s.time).let { sc -> s.editorCamera?.let(sc::withCamera) ?: sc }
                 val samples = if (s.playing) min(3, p.composition.motionBlur.samples) else p.composition.motionBlur.samples
                 val (shadowSize, dofSamples) = RenderSettings.quality3D(s.quality3D)
@@ -171,6 +195,7 @@ class PreviewRenderer(
                     target
                 } else {
                     remember(key, target)
+                }
                 }
             }
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
@@ -240,6 +265,8 @@ class PreviewRenderer(
     }
 
     companion object {
+        /** Asset id the timeline pre-render proxy is resolved under (see [PreviewState.proxy]). */
+        const val TIMELINE_PROXY_ID = "timeline-proxy"
         /** GPU memory for cached preview frames. */
         private const val MAX_CACHE_BYTES = 96L * 1024 * 1024
         /** GPU memory for the frames of TimeSlice (less on low-memory phones). */

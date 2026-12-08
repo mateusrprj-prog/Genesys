@@ -154,6 +154,16 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
     val mediaRevision by vm.mediaRevision.collectAsState()
     val busy by vm.busy.collectAsState()
     val exportState by vm.exportState.collectAsState()
+    val timelineProxy by vm.timelineProxy.collectAsState()
+    val projectRevision by vm.projectRevision.collectAsState()
+    // Timeline pre-render (V5): rendering while the job runs; ready while the cache matches the project;
+    // stale once an edit moves the revision past the render.
+    val prerenderState = when {
+        exportState is ExportUiState.Running && (exportState as ExportUiState.Running).preRenderTimeline -> TimelinePrerenderState.RENDERING
+        timelineProxy == null -> TimelinePrerenderState.NONE
+        timelineProxy.revision == projectRevision -> TimelinePrerenderState.READY
+        else -> TimelinePrerenderState.STALE
+    }
 
     var showLayers by remember { mutableStateOf(false) }
     var showProps by remember { mutableStateOf(false) }
@@ -163,6 +173,21 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
     var showEffects by remember { mutableStateOf(false) }
     var propsFocus by remember { mutableStateOf<String?>(null) }
     var showExport by remember { mutableStateOf(false) }
+    var timelinePrerenderDialog by remember { mutableStateOf(false) }
+    // Timeline pre-render (V5): the progress dialog opens when the render starts and closes when it
+    // finishes (or is cancelled); a failure keeps the dialog open so the user sees what happened.
+    LaunchedEffect(exportState) {
+        val s = exportState
+        if (s is ExportUiState.Running && s.preRenderTimeline) {
+            showExport = true
+            timelinePrerenderDialog = true
+        } else if (timelinePrerenderDialog && s is ExportUiState.Idle) {
+            showExport = false
+            timelinePrerenderDialog = false
+        } else if (timelinePrerenderDialog && s is ExportUiState.Failed) {
+            timelinePrerenderDialog = false
+        }
+    }
     var showCaptions by remember { mutableStateOf(false) }
     var showPlugins by remember { mutableStateOf(false) }
     var showElements by remember { mutableStateOf(false) }
@@ -373,6 +398,10 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
                     },
                     onDuplicate = { vm.duplicateSelected() },
                     onFullscreen = { fullscreen = !fullscreen },
+                    prerenderState = prerenderState,
+                    onPrerender = { vm.preRenderTimeline() },
+                    onPrerenderAgain = { vm.preRenderTimeline() },
+                    onClearPrerender = { vm.clearTimelinePreRender() },
                 )
                 if (!fullscreen) {
                     Timeline(

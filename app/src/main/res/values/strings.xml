@@ -438,6 +438,12 @@
     <string name="prerender_layer">Pre-render this layer</string>
     <string name="prerender_layer_name">%1$s (pre-rendered)</string>
     <string name="prerender_done">Layer pre-rendered: the original is hidden below it. Export again.</string>
+    <string name="prerender_timeline">Pre-render timeline</string>
+    <string name="prerender_timeline_done">Pre-render ready: the preview now uses the cache.</string>
+    <string name="prerender_timeline_stale">Pre-render is out of date: render again.</string>
+    <string name="prerender_timeline_clear">Clear pre-render</string>
+    <string name="prerender_timeline_again">Pre-render again</string>
+    <string name="prerendering_timeline">Pre-rendering the timeline…</string>
 
     <!-- Captions (Whisper, on the device) -->
     <string name="captions">Captions</string>

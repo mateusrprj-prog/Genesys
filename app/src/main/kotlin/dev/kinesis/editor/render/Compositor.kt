@@ -203,6 +203,31 @@ class Compositor(private val res: RenderResources) {
     }
 
     /**
+     * Draws a decoded video frame (an OES texture) full-frame into a target of [outWidth]×[outHeight], the
+     * same draw the video-layer path does — used to show the timeline pre-render proxy in the preview. The
+     * frame is the composition itself, so it fills the target at the composition size ([compWidth]×[compHeight]).
+     */
+    fun drawVideoFrame(v: VideoFrameSource, outWidth: Int, outHeight: Int, compWidth: Int, compHeight: Int): RenderTarget {
+        val out = output?.takeIf { it.width == outWidth && it.height == outHeight } ?: run {
+            output?.release()
+            RenderTarget(outWidth, outHeight).also { output = it }
+        }
+        out.clear()
+        val rect = RectF(-compWidth / 2f, -compHeight / 2f, compWidth / 2f, compHeight / 2f)
+        val mvp = Mat4.scale(2f / compWidth, -2f / compHeight, 1f)
+        out.bind()
+        applyBlend(BlendMode.NORMAL)
+        val p = res.shaders.get("quad.vert", "quad_oes.frag")
+        setupQuad(p, mvp, rect, flipY = true, texMatrix = v.texMatrix, opacity = 1f, premultiplied = true, masks = emptyList(), maskMatrix = null, wipe = null, alphaPacked = false)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, v.texture)
+        p.set1i("u_texture", 0)
+        res.quad.draw()
+        GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0)
+        return out
+    }
+
+    /**
      * Draws [target] as a packed-alpha frame filling a [w]×[h] viewport: straight colour on the left half,
      * alpha as grey on the right half (what video layers with `alphaPacked` read back).
      */

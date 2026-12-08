@@ -50,6 +50,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
@@ -226,7 +228,10 @@ private fun TransportIcon(icon: ImageVector, label: String, onClick: () -> Unit,
     }
 }
 
-/** Undo, redo · go to the start, play, go to the end · marker, duplicate, full screen. */
+/** State of the timeline pre-render button in [TransportBar] (V5). */
+enum class TimelinePrerenderState { NONE, RENDERING, READY, STALE }
+
+/** Undo, redo · go to the start, play, go to the end · marker, duplicate, pre-render, full screen. */
 @Composable
 fun TransportBar(
     playing: Boolean,
@@ -242,6 +247,11 @@ fun TransportBar(
     onMarker: () -> Unit,
     onDuplicate: () -> Unit,
     onFullscreen: () -> Unit,
+    /** Timeline pre-render (V5): the cache state; tap renders, or opens the menu when ready. */
+    prerenderState: TimelinePrerenderState = TimelinePrerenderState.NONE,
+    onPrerender: () -> Unit = {},
+    onPrerenderAgain: () -> Unit = {},
+    onClearPrerender: () -> Unit = {},
 ) {
     Row(
         Modifier.fillMaxWidth().height(TRANSPORT_BAR_HEIGHT).background(KColors.Bar).padding(horizontal = 4.dp),
@@ -268,6 +278,52 @@ fun TransportBar(
         Spacer(Modifier.weight(1f))
         TransportIcon(Lucide.Bookmark, stringResource(R.string.add_marker), onMarker)
         TransportIcon(Lucide.Copy, stringResource(R.string.duplicate), onDuplicate, enabled = hasSelection)
+        // Timeline pre-render (V5): an icon button — the bar has no room for a text chip next to the
+        // seven icons. Purple while the preview uses the cache; a pink dot while the cache is stale.
+        var prerenderMenu by remember { mutableStateOf(false) }
+        val prerenderLabel = stringResource(when (prerenderState) {
+            TimelinePrerenderState.RENDERING -> R.string.prerendering_timeline
+            TimelinePrerenderState.READY -> R.string.prerender_timeline_done
+            TimelinePrerenderState.STALE -> R.string.prerender_timeline_stale
+            else -> R.string.prerender_timeline
+        })
+        Box(
+            Modifier.size(width = 40.dp, height = TRANSPORT_BAR_HEIGHT)
+                .clickable(
+                    enabled = prerenderState != TimelinePrerenderState.RENDERING,
+                    role = Role.Button, onClickLabel = prerenderLabel,
+                    onClick = {
+                        when (prerenderState) {
+                            TimelinePrerenderState.READY -> prerenderMenu = true
+                            TimelinePrerenderState.RENDERING -> Unit
+                            else -> onPrerender()
+                        }
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Lucide.Video, prerenderLabel,
+                tint = if (prerenderState == TimelinePrerenderState.READY) KColors.Primary else KColors.TextPrimary,
+                modifier = Modifier.size(22.dp),
+            )
+            if (prerenderState == TimelinePrerenderState.STALE) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 6.dp).size(8.dp)
+                        .clip(CircleShape).background(KColors.Danger),
+                )
+            }
+            DropdownMenu(expanded = prerenderMenu, onDismissRequest = { prerenderMenu = false }, containerColor = KColors.Field) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.prerender_timeline_again)) },
+                    onClick = { prerenderMenu = false; onPrerenderAgain() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.prerender_timeline_clear)) },
+                    onClick = { prerenderMenu = false; onClearPrerender() },
+                )
+            }
+        }
         TransportIcon(
             if (fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
             stringResource(if (fullscreen) R.string.exit_fullscreen else R.string.fullscreen), onFullscreen,

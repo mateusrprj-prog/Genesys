@@ -1100,6 +1100,64 @@
           "type": "object",
           "properties": {
             "type": {
+              "const": "impactFlash"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "flashColor": {
+              "$ref": "#/$defs/animColor"
+            },
+            "intensity": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "threshold": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "softness": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Impact Flash (Color & light). Light flash for the beat, from full-frame to highlights only."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "lightLeak"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "leakColor": {
+              "$ref": "#/$defs/animColor"
+            },
+            "intensity": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "angle": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "spread": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "speed": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "animate": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Light Leak (Color & light). Warm light leaking in from an edge, slowly drifting when animated."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
               "const": "blur"
             },
             "enabled": {
@@ -1522,6 +1580,94 @@
           "type": "object",
           "properties": {
             "type": {
+              "const": "waveWarp"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "waveType": {
+              "type": "string",
+              "enum": ["sine", "triangle", "square"]
+            },
+            "angle": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "wavelength": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "amplitude": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "speed": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "phase": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Wave Warp (Distort). Warps the layer with an animated sine, triangle or square wave."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "shockwave"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "center": {
+              "$ref": "#/$defs/animVec2"
+            },
+            "speed": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "amplitude": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "ringWidth": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "phase": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Shockwave (Distort). Shock ring expanding from the centre, pushing pixels outwards."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "kaleidoscope"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "segments": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "center": {
+              "$ref": "#/$defs/animVec2"
+            },
+            "rotation": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "zoom": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Kaleidoscope (Distort). Mirrors the layer into wedges around the centre."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
               "const": "autoShake"
             },
             "enabled": {
@@ -1689,6 +1835,32 @@
           "additionalProperties": false,
           "required": ["type"],
           "description": "Scale Multiplier (Move & transform). Multiplies the layer's scale around its origin; the scale can be animated (handy for springs and pops)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "zoomPunch"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "amount": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "frequency": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "phase": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "center": {
+              "$ref": "#/$defs/animVec2"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Zoom Punch (Move & transform). Zoom with a sharp attack and decay on every beat, around the centre."
         },
         {
           "type": "object",
@@ -2054,6 +2226,90 @@
           "type": "object",
           "properties": {
             "type": {
+              "const": "speedLines"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "center": {
+              "$ref": "#/$defs/animVec2"
+            },
+            "lines": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "length": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "thickness": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "speed": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "lineColor": {
+              "$ref": "#/$defs/animColor"
+            },
+            "amount": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Speed Lines (Stylize). Animated manga action lines radiating from the centre, over the layer."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "crossHatch"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "spacing": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "angle": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "lineWidth": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "darkness": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "invert": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Manga Cross-Hatch (Stylize). Diagonal line screentone whose density follows luminance, like in manga."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "cinemaBars"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "height": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "barColor": {
+              "$ref": "#/$defs/animColor"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Cinema Bars (Stylize). Black bars top and bottom, letterbox format."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
               "const": "blockGlitch"
             },
             "enabled": {
@@ -2312,6 +2568,61 @@
           "type": "object",
           "properties": {
             "type": {
+              "const": "sliceGlitch"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "sliceHeight": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "amount": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "speed": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "rgbSplit": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "seed": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Slice Glitch (Glitch). Horizontal bands shifted with RGB split, changing over time."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "moshGlitch"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "blockSize": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "amount": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "speed": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "seed": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Datamosh (Glitch). Blocks shifted at random with a smear, like datamoshing."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
               "const": "findEdges"
             },
             "enabled": {
@@ -2397,6 +2708,35 @@
           "additionalProperties": false,
           "required": ["type"],
           "description": "Sketch (Drawing & edges). Pencil strokes from the edges."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "neonEdge"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "edgeColor": {
+              "$ref": "#/$defs/animColor"
+            },
+            "threshold": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "thickness": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "intensity": {
+              "$ref": "#/$defs/animFloat"
+            },
+            "glow": {
+              "$ref": "#/$defs/animFloat"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"],
+          "description": "Neon Edge (Drawing & edges). Contours in a neon colour with a halo, for characters and titles."
         },
         {
           "type": "object",

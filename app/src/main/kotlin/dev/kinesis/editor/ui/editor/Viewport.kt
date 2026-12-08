@@ -82,6 +82,7 @@ import dev.kinesis.core.scene.FrameScene
 import dev.kinesis.core.scene.NullNode
 import dev.kinesis.core.scene.SceneEvaluator
 import dev.kinesis.editor.render.PreviewRenderer
+import dev.kinesis.editor.render.VideoProxy
 import dev.kinesis.editor.ui.settings.AppSettings
 import dev.kinesis.editor.render.PreviewState
 import dev.kinesis.editor.render.TypefaceProvider
@@ -131,7 +132,10 @@ fun Viewport(
     val errorCallback by rememberUpdatedState(onRenderError)
     val renderer = remember {
         val lowMemory = (context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
-        PreviewRenderer(context.assets, vm.files, paddingPx, proxies = { id -> if (AppSettings.useProxies) vm.proxies.get(id) else null }, lowMemory = lowMemory) { msg -> errorCallback(msg) }
+        PreviewRenderer(context.assets, vm.files, paddingPx, proxies = { id ->
+            if (id == PreviewRenderer.TIMELINE_PROXY_ID) vm.activeTimelineProxy()?.let { VideoProxy(it.file, it.width, it.height) }
+            else if (AppSettings.useProxies) vm.proxies.get(id) else null
+        }, lowMemory = lowMemory) { msg -> errorCallback(msg) }
     }
     val glView = remember {
         GLSurfaceView(context).apply {
@@ -174,11 +178,16 @@ fun Viewport(
 
     val livePose by vm.realCamera.pose.collectAsState()
 
+    // Timeline pre-render (V5): the active proxy (null when never rendered, cleared or stale after an edit).
+    val timelineProxy by vm.timelineProxy.collectAsState()
+    val projectRevision by vm.projectRevision.collectAsState()
+    val activeProxy = timelineProxy?.takeIf { it.revision == projectRevision && it.file.isFile }
+
     // Push state to the GL thread after every successful composition.
     SideEffect {
         renderer.state = PreviewState(
             project, time, playing, mediaRevision, AppSettings.previewQuality3D, AppSettings.previewScale, editorCamera, livePose,
-            viewZoom = canvasZoom, viewPanX = canvasPan.x, viewPanY = canvasPan.y,
+            viewZoom = canvasZoom, viewPanX = canvasPan.x, viewPanY = canvasPan.y, proxy = activeProxy,
         )
         glView.requestRender()
     }

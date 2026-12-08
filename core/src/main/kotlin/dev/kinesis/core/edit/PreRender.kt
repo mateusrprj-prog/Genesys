@@ -7,8 +7,22 @@ import dev.kinesis.core.model.LayerTree
 import dev.kinesis.core.model.LayerType
 import dev.kinesis.core.model.MediaContent
 import dev.kinesis.core.model.Transform2D
+import java.io.File
 import kotlin.math.max
 import kotlin.math.min
+
+/**
+ * A rendered copy of the whole timeline, used only as a playback cache: the preview shows its frames instead
+ * of composing the scene live. It is never part of the project and never enters an export. [revision] is the
+ * [EditorViewModel] project revision it was rendered from; any edit makes it stale.
+ */
+data class TimelineProxy(
+    val file: File,
+    val range: ClosedFloatingPointRange<Double>,
+    val revision: Int,
+    val width: Int,
+    val height: Int,
+)
 
 /**
  * Pre-rendering a heavy layer: render it alone (transparent background) into a video with packed alpha, then
