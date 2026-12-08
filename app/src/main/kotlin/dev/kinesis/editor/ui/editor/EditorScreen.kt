@@ -454,20 +454,24 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
                     .background(KColors.Sheet),
             ) {
                 Column(Modifier.fillMaxSize()) {
+                    // Dismiss threshold in px, computed with the hoisted density: inside
+                    // pointerInput the Density receiver is the PointerInputScope, so the
+                    // threshold must not be recomputed from dp inside the drag callbacks.
+                    val dismissThresholdPx = with(density) { 40.dp.toPx() }
                     Row(
                         Modifier.fillMaxWidth().height(28.dp)
                             .pointerInput(Unit) {
                                 var draggedDown = 0f
                                 detectVerticalDragGestures(
                                     onDragEnd = {
-                                        if (draggedDown > 40.dp.toPx()) {
+                                        if (draggedDown > dismissThresholdPx) {
                                             propsDocked = false
                                             curveTarget = null
                                         }
                                         draggedDown = 0f
                                     },
                                     onDragCancel = { draggedDown = 0f },
-                                ) { _, dy -> draggedDown += dy },
+                                ) { _, dy -> draggedDown += dy }
                             },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
