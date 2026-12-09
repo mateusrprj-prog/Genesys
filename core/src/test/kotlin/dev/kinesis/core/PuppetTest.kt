@@ -161,7 +161,7 @@ class PuppetTest {
         val text = KnsprojJson.encode(withPuppet)
         val back = KnsprojJson.decode(text)
         assertEquals(FORMAT_VERSION, back.formatVersion)
-        assertEquals(13, back.formatVersion)
+        assertEquals(14, back.formatVersion)
         val restored = back.layers[0].puppet
         assertNotNull(restored)
         restored!!
@@ -184,10 +184,10 @@ class PuppetTest {
         assertFalse(text.contains("puppet"))
         val back = KnsprojJson.decode(text)
         assertNull(back.layers[0].puppet)
-        // And a v12 document migrates to v13 untouched.
-        val v12 = text.replace("\"formatVersion\": $FORMAT_VERSION", "\"formatVersion\": 12")
-        assertEquals(13, KnsprojJson.decode(v12).formatVersion)
-        assertNull(KnsprojJson.decode(v12).layers[0].puppet)
+        // And a v13 document migrates to v14 untouched.
+        val v13 = text.replace("\"formatVersion\": $FORMAT_VERSION", "\"formatVersion\": 13")
+        assertEquals(14, KnsprojJson.decode(v13).formatVersion)
+        assertNull(KnsprojJson.decode(v13).layers[0].puppet)
     }
 
     @Test

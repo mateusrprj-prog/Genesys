@@ -156,6 +156,9 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
     val exportState by vm.exportState.collectAsState()
     val timelineProxy by vm.timelineProxy.collectAsState()
     val projectRevision by vm.projectRevision.collectAsState()
+    // V8: while puppet editing is on, the layer sheet grows like the curve editor does, so the
+    // whole Puppet page (pins/grid/bones/weights) fits without its bottom controls being cut off.
+    val puppetEditingId by vm.puppetEditingId.collectAsState()
     // Timeline pre-render (V5): rendering while the job runs; ready while the cache matches the project;
     // stale once an edit moves the revision past the render.
     // Local capture: timelineProxy is a delegated property, so Kotlin cannot smart-cast it after the
@@ -455,12 +458,16 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
         // While the curve editor is open the sheet grows to 58% so the whole curve panel (graph +
         // presets + copy/paste) fits — the properties (with the rotation dial) are hidden then, so the
         // curve takes the dock alone. The tall curve sheet may float over the timeline and the bottom
-        // of the preview, but it always leaves at least 180 dp of the preview visible.
+        // of the preview, but it always leaves at least 180 dp of the preview visible. V8: puppet
+        // editing is a focused mode too, so the sheet grows to 58% while it is on (same preview
+        // floor, same 160 dp minimum); every other mode keeps the old 32%.
         val curveOpen = curveTarget != null
+        val puppetFocused = puppetEditingId != null
+        val tallSheet = curveOpen || puppetFocused
         val panelHeight = run {
-            val preferred = boxMaxHeight * if (curveOpen) 0.58f else 0.32f
+            val preferred = boxMaxHeight * if (tallSheet) 0.58f else 0.32f
             if (splitPx <= 1f) preferred
-            else if (curveOpen) {
+            else if (tallSheet) {
                 val maxByPreview = boxMaxHeight - EDITOR_BOTTOM_HEIGHT - 180.dp
                 minOf(preferred, maxByPreview).coerceAtLeast(160.dp)
             } else {

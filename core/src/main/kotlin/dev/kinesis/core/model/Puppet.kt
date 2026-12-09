@@ -1,5 +1,6 @@
 package dev.kinesis.core.model
 
+import dev.kinesis.core.anim.AnimFloat
 import dev.kinesis.core.anim.AnimVec2
 import dev.kinesis.core.anim.anim
 import dev.kinesis.core.anim.at
@@ -7,7 +8,13 @@ import dev.kinesis.core.math.Vec2
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.math.PI
+import kotlin.math.acos
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Puppet / mesh warp (Fase 02 — MMV, parte 1): deforma uma camada 2D com pins e uma grade de
@@ -29,7 +36,9 @@ enum class PuppetPinKind {
 /**
  * Um pin sobre a camada. [x]/[y] é a posição de repouso (onde o pin foi colocado, em pixels
  * locais); [offset] é o deslocamento animável a partir do repouso. [radius] é o raio de
- * influência em pixels locais; fora dele o pin não deforma nada.
+ * influência em pixels locais; fora dele o pin não deforma nada. [boneId] vincula o pin à ponta
+ * de um osso (V8): o repouso do pin passa a ser a ponta do osso no tempo [t], e o [offset]
+ * continua somando por cima — em modo IK é esse offset que vira o alvo da cadeia.
  */
 @Serializable
 data class PuppetPin(
@@ -40,8 +49,38 @@ data class PuppetPin(
     /** Raio de influência em pixels locais (padrão: um quarto do maior lado da camada). */
     val radius: Float = 200f,
     val kind: PuppetPinKind = PuppetPinKind.DEFORM,
+    /** Osso cuja ponta é o repouso deste pin (null = pin livre, repouso em [x]/[y]). */
+    val boneId: String? = null,
 ) {
     val isStiffness: Boolean get() = kind == PuppetPinKind.STIFFNESS
+}
+
+/** Como uma cadeia de ossos é articulada: osso por osso (FK) ou pela ponta (IK, two-bone). */
+@Serializable
+enum class PuppetKinematics {
+    @SerialName("fk") FK,
+    @SerialName("ik") IK,
+}
+
+/**
+ * Um osso do rig (V8, Puppet Pro parte 2). A base de repouso é ([baseX], [baseY]) em pixels
+ * locais; [angle] é o ângulo local animável em graus (0 = apontando para +X, sentido horário,
+ * como a rotação da camada) e [length] o comprimento em pixels locais. A base resolvida de um
+ * osso filho é a ponta resolvida do pai; a base de repouso de um filho é a ponta de repouso do
+ * pai — por isso, ao criar um osso com a base sobre a ponta de outro, ele já nasce filho dele.
+ * O ângulo de repouso é o valor estático de [angle] (sem keyframes): a pose de bind.
+ */
+@Serializable
+data class PuppetBone(
+    @EncodeDefault val id: String,
+    val name: String = "",
+    val parentId: String? = null,
+    val baseX: Float,
+    val baseY: Float,
+    val angle: AnimFloat = anim(0f),
+    val length: Float = 100f,
+) {
+    val restBase: Vec2 get() = Vec2(baseX, baseY)
 }
 
 /**
@@ -63,8 +102,24 @@ data class Puppet(
     val pins: List<PuppetPin> = emptyList(),
     /** Deslocamento animável de cada ponto de controle, em ordem das linhas. */
     val grid: List<AnimVec2> = emptyList(),
+    /** Ossos do rig (V8); vazia = Puppet sem rig, como na V7. */
+    val bones: List<PuppetBone> = emptyList(),
+    /** FK (osso por osso) ou IK (two-bone pela ponta) — vale para todas as cadeias. */
+    val kinematics: PuppetKinematics = PuppetKinematics.FK,
+    /**
+     * Pesos de influência pintados, por osso: boneId -> peso 0..1 por ponto de controle, no
+     * tamanho (cols+1)*(rows+1). Vazio = nada pintado: a deformação dos ossos usa pesos
+     * automáticos (cada vértice segue o osso mais próximo, peso 1). Quando há pintura, só os
+     * pesos pintados valem (normalizados por ponto, soma no máximo 1; 0 = segue pins/grade).
+     */
+    val weights: Map<String, List<Float>> = emptyMap(),
 ) {
     val pointCount: Int get() = (cols + 1) * (rows + 1)
+
+    fun boneById(id: String): PuppetBone? = bones.firstOrNull { it.id == id }
+
+    /** Ossos sem filhos (pontas de cadeia). */
+    fun tipBones(): List<PuppetBone> = bones.filter { b -> bones.none { it.parentId == b.id } }
 
     /** Deslocamentos da grade no tempo [t], com o tamanho certo para [cols]×[rows] (o que falta vale zero). */
     fun gridOffsets(t: Double): List<Vec2> {
@@ -92,6 +147,21 @@ data class ResolvedPin(
     val stiffness: Boolean,
 )
 
+/** Um osso resolvido num instante: base e ponta já com a cadeia FK (e o IK, se houver) aplicada. */
+data class ResolvedBone(
+    val id: String,
+    val base: Vec2,
+    val tip: Vec2,
+    /** Ângulo absoluto em graus (0 = +X), já somando os ancestrais e o IK. */
+    val angleDeg: Float,
+    val length: Float,
+    /** Base e ângulo absoluto da pose de repouso (bind): é deles que sai o deslocamento. */
+    val restBase: Vec2,
+    val restAngleDeg: Float,
+) {
+    val restTip: Vec2 get() = restBase + dirDeg(restAngleDeg) * length
+}
+
 /**
  * A deformação de uma camada num instante: grade e pins já amostrados. `null` quando não há
  * deformação nenhuma (o renderizador usa o caminho rápido).
@@ -102,24 +172,210 @@ data class ResolvedPuppet(
     val pins: List<ResolvedPin>,
     /** Deslocamento de cada ponto de controle, em ordem das linhas. */
     val gridOffsets: List<Vec2>,
+    val bones: List<ResolvedBone> = emptyList(),
+    /**
+     * Pesos de influência dos ossos por ponto de controle (boneId -> lista no tamanho
+     * (cols+1)*(rows+1), normalizados por ponto, soma no máximo 1). Vazio quando nada foi
+     * pintado: nesse caso [autoWeights] diz ao deformador para usar o osso mais próximo.
+     */
+    val boneWeights: Map<String, List<Float>> = emptyMap(),
+    val autoWeights: Boolean = false,
 )
+
+/** Direção unitária de um ângulo em graus (0 = +X, sentido horário, como a rotação da camada). */
+fun dirDeg(deg: Float): Vec2 {
+    val r = deg.toDouble() * PI / 180.0
+    return Vec2(cos(r).toFloat(), sin(r).toFloat())
+}
+
+/**
+ * IK analítico de dois ossos: ângulos absolutos (graus) dos dois elos para a ponta alcançar
+ * [target] a partir de [base], com comprimentos [l1] e [l2]. O alvo fora do alcance é
+ * aproximado na direção dele (a cadeia estica); perto demais, os elos dobram ao máximo. O
+ * cotovelo cai sempre para o mesmo lado (o segundo elo gira no sentido horário a partir do
+ * primeiro): cadeias com mais de 2 ossos usam o two-bone só nos dois últimos elos, e o resto
+ * da cadeia segue por FK.
+ */
+fun solveTwoBoneIk(base: Vec2, target: Vec2, l1: Float, l2: Float): Pair<Float, Float> {
+    val dx = target.x - base.x
+    val dy = target.y - base.y
+    val d = sqrt((dx * dx + dy * dy).toDouble()).toFloat()
+    val reach = l1 + l2
+    val clamped = d.coerceIn(max(1f, kotlin.math.abs(l1 - l2) + 1f), max(1f, reach - 0.001f))
+    val aim = atan2(dy.toDouble(), dx.toDouble())
+    // Lei dos cossenos: ângulo entre a mira e o primeiro elo.
+    val cosA = ((l1 * l1 + clamped * clamped - l2 * l2) / (2f * l1 * clamped)).toDouble().coerceIn(-1.0, 1.0)
+    val a1 = aim - acos(cosA)
+    val joint = Vec2(base.x + cos(a1).toFloat() * l1, base.y + sin(a1).toFloat() * l1)
+    val a2 = atan2((target.y - joint.y).toDouble(), (target.x - joint.x).toDouble())
+    return Pair((a1 * 180.0 / PI).toFloat(), (a2 * 180.0 / PI).toFloat())
+}
 
 /** Amostra [puppet] no tempo local [t]; `null` quando não há deformação nenhuma. */
 fun Puppet.resolve(t: Double): ResolvedPuppet? {
     if (!enabled) return null
     val cols = cols.coerceIn(1, Puppet.MAX_CELLS)
     val rows = rows.coerceIn(1, Puppet.MAX_CELLS)
-    val pins = pins.map { p ->
-        val o = if (p.isStiffness) Vec2.ZERO else p.offset.at(t)
-        ResolvedPin(p.x, p.y, o.x, o.y, max(p.radius, 1f), p.isStiffness)
-    }
+    val pointCount = (cols + 1) * (rows + 1)
     // Amostrado já no tamanho coerido, para a grade nunca desalinhar da malha (um arquivo
     // escrito à mão com cols/rows fora de 1..16 não quebra o desenho).
-    val grid = List((cols + 1) * (rows + 1)) { i -> grid.getOrNull(i)?.at(t) ?: Vec2.ZERO }
+    val grid = List(pointCount) { i -> grid.getOrNull(i)?.at(t) ?: Vec2.ZERO }
+
+    // --- ossos: FK (cadeia) e, em modo IK, two-bone nas pontas com pin vinculado ---
+    val resolvedBones = resolveBones(t)
+    val boneById = resolvedBones.associateBy { it.id }
+    // Pins vinculados: o repouso é a ponta do osso resolvida; o offset animável soma por cima.
+    val pins = pins.map { p ->
+        val rest = if (p.boneId != null) boneById[p.boneId]?.tip ?: Vec2(p.x, p.y) else Vec2(p.x, p.y)
+        val o = if (p.isStiffness) Vec2.ZERO else p.offset.at(t)
+        ResolvedPin(rest.x, rest.y, o.x, o.y, max(p.radius, 1f), p.isStiffness)
+    }
     val hasPinMotion = pins.any { it.dx != 0f || it.dy != 0f }
     val hasGridMotion = grid.any { it.x != 0f || it.y != 0f }
-    if (!hasPinMotion && !hasGridMotion) return null
-    return ResolvedPuppet(cols, rows, pins, grid)
+    val hasBoneMotion = resolvedBones.any { kotlin.math.abs(it.angleDeg - it.restAngleDeg) > 0.001f }
+    if (!hasPinMotion && !hasGridMotion && !hasBoneMotion) return null
+    // Pesos pintados, normalizados por ponto (soma no máximo 1; o que falta é 0 = pins/grade).
+    val autoWeights = weights.isEmpty() && bones.isNotEmpty()
+    val boneWeights = if (autoWeights) emptyMap() else {
+        val out = LinkedHashMap<String, List<Float>>()
+        for (bone in bones) {
+            val raw = weights[bone.id] ?: continue
+            out[bone.id] = List(pointCount) { i -> raw.getOrNull(i)?.coerceIn(0f, 1f) ?: 0f }
+        }
+        val sums = FloatArray(pointCount) { i -> out.values.sumOf { it[i].toDouble() }.toFloat() }
+        val normalized = LinkedHashMap<String, List<Float>>()
+        for ((id, list) in out) normalized[id] = List(pointCount) { i ->
+            val s = sums[i]
+            if (s > 1f) list[i] / s else list[i]
+        }
+        out.clear()
+        out.putAll(normalized)
+        out
+    }
+    // Restringe o mapa aos ossos do Puppet (ossos órfãos de um arquivo à mão não pesam).
+    return ResolvedPuppet(cols, rows, pins, grid, resolvedBones, boneWeights, autoWeights)
+}
+
+/**
+ * Resolve a cadeia FK no tempo [t] e, em modo IK, aplica o two-bone nas pontas com pin
+ * vinculado e offset diferente de zero. O alvo do IK é a ponta de repouso do osso + o offset
+ * do pin; cadeias com mais de 2 ossos usam o two-bone só nos dois últimos elos.
+ */
+fun Puppet.resolveBones(t: Double): List<ResolvedBone> {
+    if (bones.isEmpty()) return emptyList()
+    val byId = bones.associateBy { it.id }
+    val done = LinkedHashMap<String, ResolvedBone>()
+    fun restAngle(bone: PuppetBone, seen: Set<String>): Float {
+        var sum = bone.angle.value
+        var parentId = bone.parentId
+        var guard = seen
+        while (parentId != null && parentId !in guard) {
+            val parent = byId[parentId] ?: break
+            sum += parent.angle.value
+            guard += parentId
+            parentId = parent.parentId
+        }
+        return sum
+    }
+    fun resolveOne(bone: PuppetBone, seen: Set<String>): ResolvedBone {
+        done[bone.id]?.let { return it }
+        if (bone.id in seen) {
+            // Ciclo no parentId (arquivo à mão): trata o osso como raiz para não recursar.
+            val a = bone.angle.at(t)
+            val root = ResolvedBone(bone.id, bone.restBase, bone.restBase + dirDeg(a) * bone.length, a, bone.length, bone.restBase, bone.angle.value)
+            done[bone.id] = root
+            return root
+        }
+        val parent = bone.parentId?.let { byId[it] }
+        val parentResolved = parent?.let { resolveOne(it, seen + bone.id) }
+        val restBase = parentResolved?.restTip ?: bone.restBase
+        val base = parentResolved?.tip ?: bone.restBase
+        val restAng = restAngle(bone, emptySet())
+        var absAng = bone.angle.at(t)
+        var p = bone.parentId
+        var guard = setOf(bone.id)
+        while (p != null && p !in guard) {
+            val par = byId[p] ?: break
+            absAng += par.angle.at(t)
+            guard += p
+            p = par.parentId
+        }
+        val resolved = ResolvedBone(bone.id, base, base + dirDeg(absAng) * bone.length, absAng, bone.length, restBase, restAng)
+        done[bone.id] = resolved
+        return resolved
+    }
+    val resolved = bones.map { resolveOne(it, emptySet()) }.toMutableList()
+    if (kinematics == PuppetKinematics.IK) {
+        // Uma ponta com pin vinculado e offset != 0 puxa a cadeia: two-bone nos dois últimos elos.
+        for (tip in tipBones()) {
+            val pin = pins.firstOrNull { it.boneId == tip.id && !it.isStiffness } ?: continue
+            val offset = pin.offset.at(t)
+            if (offset.x == 0f && offset.y == 0f) continue
+            val chain = chainTo(tip)
+            val target = tipRestTip(chain) + offset
+            if (chain.size >= 2) {
+                val second = chain[chain.size - 2]
+                val last = chain[chain.size - 1]
+                val secondResolved = resolved.first { it.id == second.id }
+                val angles = solveTwoBoneIk(secondResolved.base, target, second.length, last.length)
+                applyIkAngles(resolved, chain, angles)
+            } else {
+                val only = resolved.first { it.id == tip.id }
+                val aim = atan2((target.y - only.base.y).toDouble(), (target.x - only.base.x).toDouble())
+                val absDeg = (aim * 180.0 / PI).toFloat()
+                applyIkAngles(resolved, chain, Pair(absDeg, absDeg))
+            }
+        }
+    }
+    return resolved
+}
+
+/** Cadeia da raiz até [tip], seguindo parentId (sem repetir, sem órfão no meio). */
+fun Puppet.chainTo(tip: PuppetBone): List<PuppetBone> {
+    val byId = bones.associateBy { it.id }
+    val chain = ArrayList<PuppetBone>()
+    var cur: PuppetBone? = tip
+    var guard = 0
+    while (cur != null && guard++ < bones.size + 1) {
+        chain.add(0, cur)
+        cur = cur.parentId?.let { byId[it] }
+    }
+    return chain
+}
+
+/** Ponta de repouso do último osso da cadeia (pose de bind). */
+private fun Puppet.tipRestTip(chain: List<PuppetBone>): Vec2 {
+    var base: Vec2? = null
+    var absRest = 0f
+    for (bone in chain) {
+        val restBase = base ?: bone.restBase
+        absRest += bone.angle.value
+        base = restBase + dirDeg(absRest) * bone.length
+    }
+    return base ?: Vec2.ZERO
+}
+
+/**
+ * Reescreve os ângulos absolutos dos dois últimos elos da cadeia com o resultado do two-bone
+ * ([angles] = ângulos absolutos do penúltimo e do último), recomputando base/ponta em cascata.
+ * [angles] para cadeia de 1 osso usa só o primeiro valor.
+ */
+private fun applyIkAngles(resolved: MutableList<ResolvedBone>, chain: List<PuppetBone>, angles: Pair<Float, Float>) {
+    if (chain.size >= 2) {
+        val second = chain[chain.size - 2]
+        val last = chain[chain.size - 1]
+        val secondOld = resolved.first { it.id == second.id }
+        val secondNew = secondOld.copy(angleDeg = angles.first, tip = secondOld.base + dirDeg(angles.first) * secondOld.length)
+        val lastOld = resolved.first { it.id == last.id }
+        val lastNew = lastOld.copy(base = secondNew.tip, angleDeg = angles.second, tip = secondNew.tip + dirDeg(angles.second) * lastOld.length)
+        resolved[resolved.indexOfFirst { it.id == second.id }] = secondNew
+        resolved[resolved.indexOfFirst { it.id == last.id }] = lastNew
+    } else if (chain.size == 1) {
+        val only = chain[0]
+        val old = resolved.first { it.id == only.id }
+        resolved[resolved.indexOfFirst { it.id == only.id }] =
+            old.copy(angleDeg = angles.first, tip = old.base + dirDeg(angles.first) * old.length)
+    }
 }
 
 /**
@@ -147,11 +403,69 @@ object PuppetDeform {
                 val y = top + r * dy
                 val g = puppet.gridOffsets[r * (cols + 1) + c]
                 val pin = pinDisplacement(x, y, puppet.pins)
-                out[k++] = x + g.x + pin.x
-                out[k++] = y + g.y + pin.y
+                val bone = boneDisplacement(x, y, r * (cols + 1) + c, puppet)
+                out[k++] = x + g.x + pin.x + bone.x
+                out[k++] = y + g.y + pin.y + bone.y
             }
         }
         return out
+    }
+
+    /**
+     * Deslocamento dos ossos num vértice de repouso (x, y), índice [vertexIndex] em ordem das
+     * linhas: soma ponderada, por osso, de (posição transformada pelo osso − posição de
+     * repouso). A transformada do osso é a rotação em torno da base de repouso, pelo ângulo
+     * que o osso girou desde a pose de bind, transladada para a base resolvida (que já inclui
+     * o movimento dos ancestrais). Sem pintura, cada vértice segue o osso mais próximo
+     * ([ResolvedPuppet.autoWeights]); com pintura, só os pesos pintados valem.
+     */
+    fun boneDisplacement(x: Float, y: Float, vertexIndex: Int, puppet: ResolvedPuppet): Vec2 {
+        if (puppet.bones.isEmpty()) return Vec2.ZERO
+        var sx = 0f
+        var sy = 0f
+        for (bone in puppet.bones) {
+            val w = if (puppet.autoWeights) {
+                if (nearestBone(Vec2(x, y), puppet.bones) == bone.id) 1f else 0f
+            } else {
+                puppet.boneWeights[bone.id]?.getOrNull(vertexIndex) ?: 0f
+            }
+            if (w <= 0f) continue
+            val delta = (bone.angleDeg - bone.restAngleDeg).toDouble() * PI / 180.0
+            val cosD = cos(delta).toFloat()
+            val sinD = sin(delta).toFloat()
+            val rx = x - bone.restBase.x
+            val ry = y - bone.restBase.y
+            // Rotação horária no espaço da camada (y para baixo), a mesma que dirDeg usa:
+            // (x, y) -> (x·cos − y·sin, x·sin + y·cos).
+            val tx = bone.base.x + rx * cosD - ry * sinD
+            val ty = bone.base.y + rx * sinD + ry * cosD
+            sx += w * (tx - x)
+            sy += w * (ty - y)
+        }
+        return Vec2(sx, sy)
+    }
+
+    /** Id do osso cujo segmento de repouso está mais perto de [p] (pesos automáticos). */
+    fun nearestBone(p: Vec2, bones: List<ResolvedBone>): String? {
+        var best: String? = null
+        var bestD = Float.MAX_VALUE
+        for (bone in bones) {
+            val d = distToSegment(p, bone.restBase, bone.restTip)
+            if (d < bestD) { bestD = d; best = bone.id }
+        }
+        return best
+    }
+
+    private fun distToSegment(p: Vec2, a: Vec2, b: Vec2): Float {
+        val abx = b.x - a.x
+        val aby = b.y - a.y
+        val len2 = abx * abx + aby * aby
+        if (len2 <= 0f) return sqrt(((p.x - a.x) * (p.x - a.x) + (p.y - a.y) * (p.y - a.y)).toDouble()).toFloat()
+        var t = ((p.x - a.x) * abx + (p.y - a.y) * aby) / len2
+        t = t.coerceIn(0f, 1f)
+        val qx = a.x + t * abx
+        val qy = a.y + t * aby
+        return sqrt(((p.x - qx) * (p.x - qx) + (p.y - qy) * (p.y - qy)).toDouble()).toFloat()
     }
 
     /** Coordenadas de textura u, v por vértice (a textura não se move: só a malha deforma). */

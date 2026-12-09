@@ -705,6 +705,91 @@ class EditorViewModel(app: Application, val projectId: String) : AndroidViewMode
     fun puppetResetGrid(layerId: String) =
         updateLayer(layerId) { PuppetOps.resetGrid(it) }
 
+    // ------------------------------------------------------------------ puppet bones (Genesys V8)
+
+    /** Bone selected in the panel/overlay (null = none). */
+    private val _puppetSelectedBone = MutableStateFlow<String?>(null)
+    val puppetSelectedBone: StateFlow<String?> = _puppetSelectedBone.asStateFlow()
+
+    fun setPuppetSelectedBone(id: String?) { _puppetSelectedBone.value = id }
+
+    /** Weight-paint brush radius in layer-local pixels. */
+    private val _puppetBrushRadius = MutableStateFlow(120f)
+    val puppetBrushRadius: StateFlow<Float> = _puppetBrushRadius.asStateFlow()
+
+    fun setPuppetBrushRadius(radius: Float) { _puppetBrushRadius.value = radius.coerceAtLeast(10f) }
+
+    /** Weight-paint brush strength per stroke (0..1). */
+    private val _puppetBrushStrength = MutableStateFlow(0.5f)
+    val puppetBrushStrength: StateFlow<Float> = _puppetBrushStrength.asStateFlow()
+
+    fun setPuppetBrushStrength(strength: Float) { _puppetBrushStrength.value = strength.coerceIn(0.05f, 1f) }
+
+    /** Adds a bone from [base] to [tip] (layer-local pixels). One undo step. */
+    fun puppetAddBone(layerId: String, base: Vec2, tip: Vec2) =
+        updateLayer(layerId) { PuppetOps.addBone(it, base, tip) }
+
+    fun puppetRemoveBone(layerId: String, boneId: String) =
+        updateLayer(layerId) { PuppetOps.removeBone(it, boneId) }
+
+    /**
+     * Rotates a bone (local angle, degrees) at the playhead. Edits sharing a [coalesceKey]
+     * (one drag) become a single undo step; call [endGesture] at the end.
+     */
+    fun puppetSetBoneAngle(layerId: String, boneId: String, degrees: Float, coalesceKey: String? = null) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val t = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layerId, coalesceKey) { PuppetOps.setBoneAngle(it, boneId, t, degrees) }
+    }
+
+    /** Toggles the keyframe of a bone's angle at the playhead. One undo step. */
+    fun puppetToggleBoneKeyframe(layerId: String, boneId: String) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val t = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layerId) { PuppetOps.toggleBoneKeyframe(it, boneId, t) }
+    }
+
+    fun puppetClearBoneKeyframes(layerId: String, boneId: String) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val t = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layerId) { PuppetOps.clearBoneKeyframes(it, boneId, t) }
+    }
+
+    fun puppetSetKinematics(layerId: String, kinematics: dev.kinesis.core.model.PuppetKinematics) =
+        updateLayer(layerId) { PuppetOps.setKinematics(it, kinematics) }
+
+    fun puppetSetBoneParent(layerId: String, boneId: String, parentId: String?) =
+        updateLayer(layerId) { PuppetOps.setBoneParent(it, boneId, parentId) }
+
+    /** Binds a pin to a bone's tip (or unbinds it with null). One undo step. */
+    fun puppetBindPinToBone(layerId: String, pinId: String, boneId: String?) =
+        updateLayer(layerId) { PuppetOps.bindPinToBone(it, pinId, boneId) }
+
+    /**
+     * Solves the two-bone IK chain ending at [tipBoneId] so its tip reaches [target]
+     * (layer-local pixels). One drag = one undo step (see [puppetMovePin]).
+     */
+    fun puppetApplyIk(layerId: String, tipBoneId: String, target: Vec2, coalesceKey: String) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val t = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layerId, coalesceKey) { PuppetOps.applyIk(it, tipBoneId, t, target) }
+    }
+
+    /**
+     * Paints [boneId] weights around [center] (layer-local pixels) with [radius] and
+     * [strength]; [restPoints] are the grid control points at rest, row-major. One drag =
+     * one undo step (see [puppetMovePin]).
+     */
+    fun puppetPaintWeight(
+        layerId: String,
+        boneId: String,
+        center: Vec2,
+        radius: Float,
+        strength: Float,
+        restPoints: List<Vec2>,
+        coalesceKey: String,
+    ) = updateLayer(layerId, coalesceKey) { PuppetOps.paintWeight(it, boneId, center, radius, strength, restPoints) }
+
     /**
      * Runs a script command in the isolated plugin process and applies what it returned, after checking it, as one
      * undo step. Errors (including time-outs and crashes of the script) only produce a message.

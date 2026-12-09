@@ -826,4 +826,22 @@
     <string name="puppet_keyframe">Keyframe aqui</string>
     <string name="puppet_keyframe_remove">Remover keyframe aqui</string>
     <string name="puppet_animated">Animado no playhead</string>
+    <!-- Ossos / IK / weight paint do Puppet (V8) -->
+    <string name="puppet_mode_bones">Ossos</string>
+    <string name="puppet_mode_weights">Pesos</string>
+    <string name="puppet_bone">Osso %1$d</string>
+    <string name="puppet_bones_hint">Toque duas vezes na camada no preview para adicionar um osso (base e depois a ponta). Uma base sobre a ponta de outro osso vira filha dele.</string>
+    <string name="puppet_no_bone">Ainda não há ossos — toque duas vezes no preview para adicionar o primeiro.</string>
+    <string name="puppet_kinematics">Cinemática</string>
+    <string name="puppet_fk">FK</string>
+    <string name="puppet_ik">IK</string>
+    <string name="puppet_ik_hint">No IK, arraste a ponta da cadeia e os dois últimos ossos resolvem até alcançá-la. Cadeias com mais de 2 ossos resolvem só os dois últimos elos; o resto segue por FK.</string>
+    <string name="puppet_bone_angle">Ângulo do osso</string>
+    <string name="puppet_bind_pin">Vincular pin selecionado a este osso</string>
+    <string name="puppet_unbind_pin">Desvincular pin deste osso</string>
+    <string name="puppet_remove_bone">Remover osso</string>
+    <string name="puppet_brush_radius">Tamanho do pincel</string>
+    <string name="puppet_brush_strength">Força do pincel</string>
+    <string name="puppet_weights_hint">Arraste no preview para pintar o quanto o osso selecionado move cada ponto da grade (azul = nada, vermelho = tudo).</string>
+    <string name="puppet_weights_auto_hint">Nada pintado ainda: cada ponto segue o osso mais próximo. Pintar um osso passa aquele ponto a usar os pesos pintados.</string>
 </resources>

@@ -826,4 +826,22 @@
     <string name="puppet_keyframe">Keyframe here</string>
     <string name="puppet_keyframe_remove">Remove keyframe here</string>
     <string name="puppet_animated">Animated at the playhead</string>
+    <!-- Puppet bones / IK / weight paint (V8) -->
+    <string name="puppet_mode_bones">Bones</string>
+    <string name="puppet_mode_weights">Weights</string>
+    <string name="puppet_bone">Bone %1$d</string>
+    <string name="puppet_bones_hint">Tap the layer twice on the preview to add a bone (base, then tip). A base on another bone\'s tip makes it a child of that bone.</string>
+    <string name="puppet_no_bone">No bones yet — tap twice on the preview to add the first one.</string>
+    <string name="puppet_kinematics">Kinematics</string>
+    <string name="puppet_fk">FK</string>
+    <string name="puppet_ik">IK</string>
+    <string name="puppet_ik_hint">In IK, drag a chain tip and the last two bones solve to reach it. Longer chains solve only the last two links; the rest follows FK.</string>
+    <string name="puppet_bone_angle">Bone angle</string>
+    <string name="puppet_bind_pin">Bind selected pin to this bone</string>
+    <string name="puppet_unbind_pin">Unbind pin from this bone</string>
+    <string name="puppet_remove_bone">Remove bone</string>
+    <string name="puppet_brush_radius">Brush size</string>
+    <string name="puppet_brush_strength">Brush strength</string>
+    <string name="puppet_weights_hint">Drag on the preview to paint how much the selected bone moves each grid point (blue = none, red = full).</string>
+    <string name="puppet_weights_auto_hint">Nothing painted yet: every point follows its nearest bone. Painting a bone switches that point to the painted weights.</string>
 </resources>

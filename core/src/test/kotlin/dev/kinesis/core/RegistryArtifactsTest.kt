@@ -33,6 +33,7 @@ import java.io.File
  * - `schema/knsproj-v11.schema.json` — the v10 schema plus the Copy Background effect;
  * - `schema/knsproj-v12.schema.json` — the v11 schema with the cut-out recipe of a clip renamed from `roto` to `cutout`;
  * - `schema/knsproj-v13.schema.json` — the v12 schema plus the Puppet / mesh warp (`puppet` of a layer);
+ * - `schema/knsproj-v14.schema.json` — the v13 schema plus Puppet Pro part 2 (bones, FK/IK kinematics, weight paint, pin `boneId`);
  * - `tools/knsproj/effects.json` — the registry for the Python validator;
  * - the effects table of `docs/knsproj.md`.
  *
@@ -82,6 +83,9 @@ class RegistryArtifactsTest {
 
     @Test
     fun schemaV13() = check(File(root, "schema/knsproj-v13.schema.json"), JsonPretty.print(buildSchemaV13()) + "\n")
+
+    @Test
+    fun schemaV14() = check(File(root, "schema/knsproj-v14.schema.json"), JsonPretty.print(buildSchemaV14()) + "\n")
 
     @Test
     fun pythonRegistry() = check(File(root, "tools/knsproj/effects.json"), JsonPretty.print(registryJson()) + "\n")
@@ -620,6 +624,61 @@ class RegistryArtifactsTest {
         val m = LinkedHashMap(v12)
         m["\$id"] = str("https://github.com/gustajunq/kinesis/schema/knsproj-v13.schema.json")
         m["title"] = str("Kinesis project (.knsproj) — project.json, format version 13")
+        m["\$defs"] = JsonObject(defs)
+        m["properties"] = JsonObject(props)
+        return JsonObject(m)
+    }
+
+    /**
+     * Version 14 = version 13 plus Puppet Pro part 2: bones (`puppet.bones`, FK/IK
+     * `kinematics`, painted `weights`) and the `boneId` of a pin bound to a bone tip.
+     */
+    private fun buildSchemaV14(): JsonObject {
+        val v13 = buildSchemaV13()
+        val defs = LinkedHashMap(v13.getValue("\$defs").jsonObject)
+        defs["puppetBone"] = obj(
+            "description" to str("A Puppet bone (V8): rest base [baseX, baseY] in layer-local pixels, animated local angle in degrees (0 = +X, clockwise) and length. A child bone's resolved base is its parent's resolved tip."),
+            "type" to str("object"),
+            "properties" to obj(
+                "id" to obj("type" to str("string"), "minLength" to JsonPrimitive(1)),
+                "name" to obj("type" to str("string")),
+                "parentId" to obj("type" to str("string")),
+                "baseX" to obj("type" to str("number")),
+                "baseY" to obj("type" to str("number")),
+                "angle" to ref("animFloat"),
+                "length" to num(0, 100000, "Bone length in layer-local pixels."),
+            ),
+            "additionalProperties" to JsonPrimitive(false),
+            "required" to JsonArray(listOf(str("id"), str("baseX"), str("baseY"))),
+        )
+        val pin = defs.getValue("puppetPin").jsonObject
+        val pinProps = LinkedHashMap(pin.getValue("properties").jsonObject)
+        pinProps["boneId"] = obj("type" to str("string"), "description" to str("Bone whose tip is this pin's rest position (null = free pin, rest at [x, y])."))
+        defs["puppetPin"] = JsonObject(LinkedHashMap(pin).also { it["properties"] = JsonObject(pinProps) })
+        val puppet = defs.getValue("puppet").jsonObject
+        val puppetProps = LinkedHashMap(puppet.getValue("properties").jsonObject)
+        puppetProps["bones"] = obj(
+            "type" to str("array"), "items" to ref("puppetBone"),
+            "description" to str("Bones of the rig (V8). Absent/empty = no rig, like V7."),
+        )
+        puppetProps["kinematics"] = obj(
+            "type" to str("string"), "enum" to JsonArray(listOf(str("fk"), str("ik"))),
+            "description" to str("FK (default): rotate bone by bone. IK: drag a chain tip and the last two bones solve to reach it."),
+        )
+        puppetProps["weights"] = obj(
+            "type" to str("object"),
+            "additionalProperties" to obj(
+                "type" to str("array"),
+                "items" to obj("type" to str("number"), "minimum" to JsonPrimitive(0), "maximum" to JsonPrimitive(1)),
+            ),
+            "description" to str("Painted influence weights per bone: boneId -> weight 0..1 per grid control point, row-major, (cols+1)*(rows+1) entries. Absent = automatic weights (each vertex follows its nearest bone)."),
+        )
+        defs["puppet"] = JsonObject(LinkedHashMap(puppet).also { it["properties"] = JsonObject(puppetProps) })
+        val props = LinkedHashMap<String, JsonElement>()
+        for ((k, v) in v13.getValue("properties").jsonObject) props[k] = if (k == "formatVersion") obj("const" to JsonPrimitive(14)) else v
+        val m = LinkedHashMap(v13)
+        m["\$id"] = str("https://github.com/gustajunq/kinesis/schema/knsproj-v14.schema.json")
+        m["title"] = str("Kinesis project (.knsproj) — project.json, format version 14")
         m["\$defs"] = JsonObject(defs)
         m["properties"] = JsonObject(props)
         return JsonObject(m)

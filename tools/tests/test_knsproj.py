@@ -521,8 +521,30 @@ class FormatV13Tests(unittest.TestCase):
                                      "grid": [[0, 0], [5, 0]]}}]
         self.assertEqual([], self.validator.validate(doc) if hasattr(self, "validator") else kns_schema.Validator(cli.load_schema(13)).validate(doc))
 
-    def test_current_version_is_13(self):
-        self.assertEqual(13, cli.FORMAT_VERSION)
+    def test_current_version_is_14(self):
+        self.assertEqual(14, cli.FORMAT_VERSION)
+
+
+class FormatV14Tests(unittest.TestCase):
+    """Format v14: a Puppet may carry bones (FK/IK rig), kinematics and weight paint."""
+
+    def test_version_13_doc_migrates_unchanged(self):
+        doc = minimal(formatVersion=13)
+        doc["layers"] = [{"id": "i", "type": "image", "image": {"asset": "a"}}]
+        migrated = kns_migrate.migrate(doc, 14)
+        self.assertEqual(14, migrated["formatVersion"])
+        self.assertEqual(doc["layers"], migrated["layers"])
+
+    def test_bones_are_schema_valid(self):
+        doc = minimal(formatVersion=14)
+        doc["layers"] = [{"id": "i", "type": "image", "image": {"asset": "a"},
+                          "puppet": {"cols": 4, "rows": 4,
+                                     "bones": [{"id": "bone1", "baseX": 0, "baseY": 0, "angle": 0, "length": 100},
+                                               {"id": "bone2", "parentId": "bone1", "baseX": 100, "baseY": 0, "angle": 0, "length": 100}],
+                                     "kinematics": "ik",
+                                     "pins": [{"id": "pin1", "x": 200, "y": 0, "boneId": "bone2"}],
+                                     "weights": {"bone1": [0.5] * 25}}}]
+        self.assertEqual([], self.validator.validate(doc) if hasattr(self, "validator") else kns_schema.Validator(cli.load_schema(14)).validate(doc))
 
 
 class ExampleTests(unittest.TestCase):

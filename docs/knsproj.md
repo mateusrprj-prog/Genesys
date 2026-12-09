@@ -4,7 +4,7 @@ O `.knsproj` é o formato de projeto aberto do Kinesis Editor. Ele guarda uma co
 keyframes, curvas, efeitos, objetos 3D, materiais, hierarquias e as mídias usadas — em um único arquivo que
 pode ser criado, lido e validado por qualquer ferramenta, sem depender do aplicativo nem de serviços online.
 
-- **Schema oficial:** [`schema/knsproj-v13.schema.json`](../schema/knsproj-v13.schema.json) (JSON Schema draft 2020-12);
+- **Schema oficial:** [`schema/knsproj-v14.schema.json`](../schema/knsproj-v14.schema.json) (JSON Schema draft 2020-12);
   os das versões 1 a 5 continuam em [`schema/`](../schema)
 - **Validador de referência:** `python3 tools/knsproj validate <projeto>` (só biblioteca padrão do Python)
 - **Implementação de referência:** módulo [`core`](../core) (Kotlin), usado pelo app Android
@@ -196,7 +196,7 @@ Campos comuns a todas as camadas:
 | `transform` | identidade | transformação 2D (camadas 2D e grupos) |
 | `transform3d` | identidade | transformação 3D (`object3d`, `model3d` e `null` com `threeD`) |
 | `effects` | `[]` | efeitos aplicados em ordem |
-| `puppet` | — | Puppet / mesh warp: pins e grade de deformação (seção 5.14; só camadas 2D) |
+| `puppet` | — | Puppet / mesh warp: pins, grade, ossos (FK/IK) e weight paint (seção 5.14; só camadas 2D) |
 | `masks` | `[]` | até 4 máscaras (camadas 2D) |
 | `matte` | — | track matte |
 | `transitionIn` / `transitionOut` | — | transições de entrada/saída |
@@ -513,11 +513,30 @@ preview e para a exportação (o mesmo código desenha os dois).
 | `cols` / `rows` | `4` / `4` | células da grade (1–16); ou seja, (cols+1)×(rows+1) pontos de controle |
 | `pins` | `[]` | pins da camada (ver abaixo) |
 | `grid` | `[]` | deslocamento animável de cada ponto de controle, em ordem das linhas (de cima para baixo); o que falta vale `[0, 0]` |
+| `bones` | `[]` | ossos do rig (ver abaixo); vazio = sem rig, como na v13 |
+| `kinematics` | `"fk"` | `"fk"` (girar osso por osso) ou `"ik"` (arrastar a ponta resolve a cadeia por two-bone) |
+| `weights` | — | pesos pintados por osso: `boneId` → peso 0..1 por ponto de controle, em ordem das linhas; ausente = pesos automáticos (cada vértice segue o osso mais próximo) |
 
 **Pin** (`pins[]`): `id` (obrigatório), `x`/`y` (posição de repouso em pixels locais, obrigatórios),
 `offset` (deslocamento animável `[x, y]` a partir do repouso), `radius` (raio de influência em pixels locais;
 padrão: um quarto do maior lado da camada) e `kind`: `deform` (padrão — arrastar o pin deforma a região ao
 redor) ou `stiffness` (o pin ancora a região: ele nunca se move e segura a deformação por perto).
+`boneId` (opcional): vincula o pin à ponta de um osso — o repouso do pin passa a ser a ponta resolvida do
+osso, e o `offset` continua somando por cima; em modo IK, o `offset` de um pin vinculado à ponta de uma
+cadeia vira o alvo do two-bone.
+
+**Osso** (`bones[]`): `id` (obrigatório), `name`, `parentId` (null = raiz; a base resolvida de um filho é a
+ponta resolvida do pai), `baseX`/`baseY` (base de repouso em pixels locais, obrigatórios), `angle` (ângulo
+local animável em graus; 0 = apontando para +X, sentido horário) e `length` (comprimento em pixels locais).
+O ângulo de repouso (pose de bind) é o valor estático de `angle`.
+
+**Como a deformação dos ossos é calculada:** cada vértice soma, por osso, `peso × (posição transformada −
+posição de repouso)`, onde a transformada é a rotação em torno da base de repouso, pelo ângulo que o osso
+girou desde a pose de bind, transladada para a base resolvida (que já inclui o movimento dos ancestrais).
+Em modo IK, o alvo é a ponta de repouso do último osso + o `offset` do pin vinculado; o two-bone analítico
+resolve os dois últimos elos da cadeia (cadeias com mais de 2 ossos usam o two-bone só neles, e o resto
+segue por FK). Sem pintura, cada vértice segue o osso mais próximo com peso 1; com pintura, só os pesos
+pintados valem (normalizados por ponto, soma no máximo 1; 0 = segue pins/grade).
 
 **Como a deformação é calculada:** cada vértice da malha soma o deslocamento do seu ponto de controle da grade
 com o deslocamento dos pins: `Σ w·deslocamento / max(1, Σ w)`, onde o peso de um pin é `(1 − (d/r)²)²` (1 no
@@ -1174,7 +1193,7 @@ faz a média (no preview usa no máximo 3 amostras durante a reprodução).
 
 Um projeto é válido quando:
 
-1. `project.json` respeita o [schema](../schema/knsproj-v13.schema.json) da sua versão (o schema rejeita campos desconhecidos para
+1. `project.json` respeita o [schema](../schema/knsproj-v14.schema.json) da sua versão (o schema rejeita campos desconhecidos para
    pegar erros de digitação);
 2. passa nas regras semânticas abaixo (códigos estáveis, iguais no app e na CLI):
 
@@ -1221,6 +1240,7 @@ Erros da versão 6 e 7: `text3d.range` (`fontSize`, `depth`, `bevel`, `lineHeigh
   **v11** → o efeito `copyBackground` (Copiar fundo, seção 7; só um efeito novo, documentos v10 abrem sem mudança).
   **v12** → a receita do recorte (`video.roto`) passa a se chamar `video.cutout` (seção 5.4). A migração move a chave, então os recortes de projetos v11 continuam editáveis; o leitor ainda aceita `roto`.
   **v13** → `puppet` nas camadas 2D: Puppet / mesh warp com pins (deformação e rigidez) e grade de pontos de controle, todos com deslocamento animável (seção 5.14; só um campo novo, documentos v12 abrem sem mudança).
+  **v14** → Puppet Pro parte 2: ossos (`puppet.bones`, com `parentId`, ângulo animável e comprimento), cinemática FK/IK (`puppet.kinematics`), weight paint (`puppet.weights`) e `boneId` no pin (pin vinculado à ponta do osso; seção 5.14; só campos novos, documentos v13 abrem sem mudança).
   A CLI converte com `python3 tools/knsproj migrate <pasta>`.
 - Valores iguais ao padrão podem ser omitidos; `format`, `formatVersion`, `meta`, `composition`, `layers` e, em cada
   camada, `id`, `type`, `name`, `start` e `duration` são sempre escritos pelo app.
