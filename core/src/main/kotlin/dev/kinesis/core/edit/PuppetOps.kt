@@ -284,8 +284,6 @@ object PuppetOps {
         return layer.copy(puppet = p.copy(weights = next.mapValues { entry -> entry.value.toList() }))
     }
 
-    companion object {
-        /** Distância máxima (px locais) da base de um osso novo à ponta de outro para virar filho. */
-        const val PARENT_SNAP_PX = 80f
-    }
+    /** Distância máxima (px locais) da base de um osso novo à ponta de outro para virar filho. */
+    const val PARENT_SNAP_PX = 80f
 }
