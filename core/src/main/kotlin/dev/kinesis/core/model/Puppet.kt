@@ -68,7 +68,11 @@ enum class PuppetKinematics {
  * como a rotação da camada) e [length] o comprimento em pixels locais. A base resolvida de um
  * osso filho é a ponta resolvida do pai; a base de repouso de um filho é a ponta de repouso do
  * pai — por isso, ao criar um osso com a base sobre a ponta de outro, ele já nasce filho dele.
- * O ângulo de repouso é o valor estático de [angle] (sem keyframes): a pose de bind.
+ * [restAngle] é o ângulo local da pose de bind (repouso), em graus: a direção do osso quando
+ * criado. Ele é guardado separado de [angle] de propósito — editar o ângulo (girar o osso,
+ * FK ou IK) nunca move a bind; a deformação é medida pela diferença entre o ângulo atual e
+ * este. Sem isso, girar um osso estático reescreveria a própria bind e a deformação sumia
+ * (o `resolve` voltava null): foi o que quebrava os testes de FK e de deformação por peso.
  */
 @Serializable
 data class PuppetBone(
@@ -79,6 +83,8 @@ data class PuppetBone(
     val baseY: Float,
     val angle: AnimFloat = anim(0f),
     val length: Float = 100f,
+    /** Ângulo local da pose de bind (repouso), em graus (0 = +X, sentido horário). */
+    val restAngle: Float = 0f,
 ) {
     val restBase: Vec2 get() = Vec2(baseX, baseY)
 }
@@ -266,12 +272,12 @@ fun Puppet.resolveBones(t: Double): List<ResolvedBone> {
     val byId = bones.associateBy { it.id }
     val done = LinkedHashMap<String, ResolvedBone>()
     fun restAngle(bone: PuppetBone, seen: Set<String>): Float {
-        var sum = bone.angle.value
+        var sum = bone.restAngle
         var parentId = bone.parentId
         var guard = seen
         while (parentId != null && parentId !in guard) {
             val parent = byId[parentId] ?: break
-            sum += parent.angle.value
+            sum += parent.restAngle
             guard += parentId
             parentId = parent.parentId
         }
@@ -282,7 +288,7 @@ fun Puppet.resolveBones(t: Double): List<ResolvedBone> {
         if (bone.id in seen) {
             // Ciclo no parentId (arquivo à mão): trata o osso como raiz para não recursar.
             val a = bone.angle.at(t)
-            val root = ResolvedBone(bone.id, bone.restBase, bone.restBase + dirDeg(a) * bone.length, a, bone.length, bone.restBase, bone.angle.value)
+            val root = ResolvedBone(bone.id, bone.restBase, bone.restBase + dirDeg(a) * bone.length, a, bone.length, bone.restBase, bone.restAngle)
             done[bone.id] = root
             return root
         }
@@ -349,7 +355,7 @@ private fun Puppet.tipRestTip(chain: List<PuppetBone>): Vec2 {
     var absRest = 0f
     for (bone in chain) {
         val restBase = base ?: bone.restBase
-        absRest += bone.angle.value
+        absRest += bone.restAngle
         base = restBase + dirDeg(absRest) * bone.length
     }
     return base ?: Vec2.ZERO

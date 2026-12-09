@@ -143,6 +143,9 @@ object PuppetOps {
             baseX = base.x, baseY = base.y,
             angle = anim(angle),
             length = length,
+            // A bind é a direção de criação: o osso nasce sem deformar nada; só girar
+            // depois (FK/IK) deforma, porque o ângulo atual se afasta deste.
+            restAngle = angle,
         )
         return layer.copy(puppet = p.copy(bones = p.bones + bone))
     }
@@ -154,7 +157,7 @@ object PuppetOps {
         var absRest = 0f
         for (b in chain) {
             val restBase = base ?: b.restBase
-            absRest += b.angle.value
+            absRest += b.restAngle
             base = restBase + dirDeg(absRest) * b.length
         }
         return base ?: Vec2.ZERO
@@ -166,13 +169,29 @@ object PuppetOps {
         return "bone$n"
     }
 
+    /**
+     * Remove um osso: os filhos são reanexados ao avô (ou à raiz) e os pins vinculados ao
+     * osso removido — e aos descendentes reanexados, cuja base de repouso muda com a
+     * reancoragem — são desvinculados (viram pins livres na posição guardada), para não
+     * serem puxados para outro lugar. Os pesos do osso removido saem; os dos filhos ficam.
+     */
     fun removeBone(layer: Layer, boneId: String): Layer {
         val p = layer.puppet ?: return layer
         val removed = p.bones.firstOrNull { it.id == boneId } ?: return layer
+        // Subárvore do osso removido (ele + todos os descendentes, seguindo parentId).
+        val subtree = HashSet<String>()
+        subtree += boneId
+        var changed = true
+        while (changed) {
+            changed = false
+            for (b in p.bones) {
+                if (b.parentId in subtree && b.id !in subtree) { subtree += b.id; changed = true }
+            }
+        }
         val bones = p.bones.filter { it.id != boneId }.map { b ->
             if (b.parentId == boneId) b.copy(parentId = removed.parentId) else b
         }
-        val pins = p.pins.map { pin -> if (pin.boneId == boneId) pin.copy(boneId = null) else pin }
+        val pins = p.pins.map { pin -> if (pin.boneId in subtree) pin.copy(boneId = null) else pin }
         val weights = p.weights - boneId
         return layer.copy(puppet = p.copy(bones = bones, pins = pins, weights = weights))
     }

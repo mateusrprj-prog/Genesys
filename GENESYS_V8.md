@@ -29,7 +29,10 @@ controles de baixo.
 (`AnimFloat`, graus, 0 = +X) e `length`. A base resolvida de um filho é a ponta
 resolvida do pai. Criar um osso é dois toques no preview (base, depois ponta); a base
 sobre a ponta de outro osso (até 80 px) já nasce filha dele. Remover um osso reanexa
-os filhos ao avô e desvincula os pins dele.
+os filhos ao avô e desvincula os pins dele e dos descendentes reanexados. `restAngle`
+é o ângulo local da pose de bind (a direção do osso quando criado): ele é guardado
+separado de `angle` de propósito — girar o osso (FK/IK) nunca move a bind, e a
+deformação é a diferença entre o ângulo atual e este.
 
 **FK/IK** (`PuppetKinematics`, por Puppet): FK gira osso por osso (slider de ângulo no
 painel, arraste no corpo ou na ponta no preview). IK resolve a cadeia pelo two-bone

@@ -647,6 +647,7 @@ class RegistryArtifactsTest {
                 "baseY" to obj("type" to str("number")),
                 "angle" to ref("animFloat"),
                 "length" to num(0, 100000, "Bone length in layer-local pixels."),
+                "restAngle" to obj("type" to str("number"), "description" to str("Bind-pose (rest) local angle in degrees (0 = +X, clockwise). The bone deforms the mesh by the difference between its current angle and this one; editing `angle` never changes it. Absent = 0.")),
             ),
             "additionalProperties" to JsonPrimitive(false),
             "required" to JsonArray(listOf(str("id"), str("baseX"), str("baseY"))),

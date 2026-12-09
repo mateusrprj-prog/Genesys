@@ -4756,6 +4756,10 @@
           "minimum": 0,
           "maximum": 100000,
           "description": "Bone length in layer-local pixels."
+        },
+        "restAngle": {
+          "type": "number",
+          "description": "Bind-pose (rest) local angle in degrees (0 = +X, clockwise). The bone deforms the mesh by the difference between its current angle and this one; editing `angle` never changes it. Absent = 0."
         }
       },
       "additionalProperties": false,

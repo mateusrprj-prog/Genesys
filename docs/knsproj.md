@@ -527,8 +527,9 @@ cadeia vira o alvo do two-bone.
 
 **Osso** (`bones[]`): `id` (obrigatório), `name`, `parentId` (null = raiz; a base resolvida de um filho é a
 ponta resolvida do pai), `baseX`/`baseY` (base de repouso em pixels locais, obrigatórios), `angle` (ângulo
-local animável em graus; 0 = apontando para +X, sentido horário) e `length` (comprimento em pixels locais).
-O ângulo de repouso (pose de bind) é o valor estático de `angle`.
+local animável em graus; 0 = apontando para +X, sentido horário), `length` (comprimento em pixels locais)
+e `restAngle` (ângulo local da pose de bind, em graus; padrão 0 — é a direção do osso quando criado).
+A deformação é medida pela diferença entre o ângulo atual e `restAngle`: girar o osso nunca muda a bind.
 
 **Como a deformação dos ossos é calculada:** cada vértice soma, por osso, `peso × (posição transformada −
 posição de repouso)`, onde a transformada é a rotação em torno da base de repouso, pelo ângulo que o osso
@@ -1240,7 +1241,7 @@ Erros da versão 6 e 7: `text3d.range` (`fontSize`, `depth`, `bevel`, `lineHeigh
   **v11** → o efeito `copyBackground` (Copiar fundo, seção 7; só um efeito novo, documentos v10 abrem sem mudança).
   **v12** → a receita do recorte (`video.roto`) passa a se chamar `video.cutout` (seção 5.4). A migração move a chave, então os recortes de projetos v11 continuam editáveis; o leitor ainda aceita `roto`.
   **v13** → `puppet` nas camadas 2D: Puppet / mesh warp com pins (deformação e rigidez) e grade de pontos de controle, todos com deslocamento animável (seção 5.14; só um campo novo, documentos v12 abrem sem mudança).
-  **v14** → Puppet Pro parte 2: ossos (`puppet.bones`, com `parentId`, ângulo animável e comprimento), cinemática FK/IK (`puppet.kinematics`), weight paint (`puppet.weights`) e `boneId` no pin (pin vinculado à ponta do osso; seção 5.14; só campos novos, documentos v13 abrem sem mudança).
+  **v14** → Puppet Pro parte 2: ossos (`puppet.bones`, com `parentId`, ângulo animável e comprimento, e `restAngle` com o ângulo da pose de bind), cinemática FK/IK (`puppet.kinematics`), weight paint (`puppet.weights`) e `boneId` no pin (pin vinculado à ponta do osso; seção 5.14; só campos novos, documentos v13 abrem sem mudança).
   A CLI converte com `python3 tools/knsproj migrate <pasta>`.
 - Valores iguais ao padrão podem ser omitidos; `format`, `formatVersion`, `meta`, `composition`, `layers` e, em cada
   camada, `id`, `type`, `name`, `start` e `duration` são sempre escritos pelo app.
