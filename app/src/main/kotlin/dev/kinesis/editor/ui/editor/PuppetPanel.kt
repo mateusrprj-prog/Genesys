@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -409,7 +410,7 @@ fun PuppetOverlay(
                                 ?.takeIf { pair -> pair.second <= hitR }
                                 ?.let { pair ->
                                     val bone = pair.first
-                                    val parentAbs = bone.parentId?.let { pid -> freshBones.firstOrNull { it.id == pid }?.angleDeg } ?: 0f
+                                    val parentAbs = freshPuppet.bones.firstOrNull { it.id == bone.id }?.parentId?.let { pid -> freshBones.firstOrNull { it.id == pid }?.angleDeg } ?: 0f
                                     BoneGrab(bone.id, bone.base, bone.restTip, parentAbs, isTip = true)
                                 }
                         } else null
@@ -420,7 +421,7 @@ fun PuppetOverlay(
                                 ?.takeIf { pair -> pair.second <= hitR }
                                 ?.let { pair ->
                                     val bone = pair.first
-                                    val parentAbs = bone.parentId?.let { pid -> freshBones.firstOrNull { it.id == pid }?.angleDeg } ?: 0f
+                                    val parentAbs = freshPuppet.bones.firstOrNull { it.id == bone.id }?.parentId?.let { pid -> freshBones.firstOrNull { it.id == pid }?.angleDeg } ?: 0f
                                     BoneGrab(bone.id, bone.base, bone.restTip, parentAbs, isTip = false)
                                 }
                         } else null

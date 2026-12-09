@@ -18,6 +18,7 @@ import dev.kinesis.core.model.ResolvedBone
 import dev.kinesis.core.model.chainTo
 import dev.kinesis.core.model.resolve
 import dev.kinesis.core.model.resolveBones
+import dev.kinesis.core.model.restGrid
 import dev.kinesis.core.model.solveTwoBoneIk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
