@@ -108,8 +108,9 @@ existiam via botão, invisíveis (limitação registrada da V7/V8).
 - **Modelo** (`Puppet.kt`): `PuppetMorph` — `id`, `name`, `gridOffsets`
   (lista de `Vec2` no tamanho da grade), `pinOffsets` (map pinId → `Vec2`,
   só os ≠ 0), `weight: AnimFloat` (0..1). `Puppet.morphs`, `morphById()`.
-- **Mistura**: em `Puppet.resolve`, os offsets ponderados somam por cima da
-  grade e dos pins; vários morphs somam. Pins de rigidez nunca entram (nem na
+- **Mistura**: em `Puppet.resolve`, cada morph soma a diferença entre a pose
+  capturada e a base, ponderada pelo peso — peso 1 reproduz a pose capturada, sem
+  somar em dobro; vários morphs somam as suas diferenças. Pins de rigidez nunca entram (nem na
   captura).
 - **Ops** (`PuppetOps.kt`): `captureMorph` (grade + pins no instante `t`,
   peso nasce em **0**), `removeMorph`, `renameMorph`, `setMorphWeight` /
@@ -122,10 +123,10 @@ existiam via botão, invisíveis (limitação registrada da V7/V8).
 - **UI**: novo modo `MORPHS` no painel (chips de modo + chips de morph),
   botão "Capturar pose atual como morph" e `MorphControls` (renomear — grava
   ao perder o foco; slider de peso 0–100% com keyframe + curva; excluir).
-- **Decisão documentada**: o peso nasce em 0 porque a pose capturada já está
-  nos pins/na grade — subir o peso sem zerar a base dobra a deformação. O
-  fluxo é capturar → zerar a base (ou animar os pins de volta) → dirigir pelo
-  peso. Isso está no hint da UI e em `docs/knsproj.md`.
+- **Decisão documentada** (corrigida na rodada 2 de conserto): o morph guarda a pose absoluta
+  e o resolve mistura `peso × (pose capturada − base)` — peso 1 reproduz a pose
+  capturada, sem dobrar por cima da base. O peso nasce em 0; o fluxo típico é
+  capturar → zerar a base → dirigir pelo peso. Isso está no hint da UI e em `docs/knsproj.md`.
 
 ### Spring Bones (movimentos secundários com elasticidade)
 - **Modelo**: `PuppetSpring(stiffness = 30, damping = 6)` (faixas 1..200 e
@@ -143,7 +144,9 @@ existiam via botão, invisíveis (limitação registrada da V7/V8).
 - **Bake** (`PuppetOps.bakeSpring`): amostra o ângulo simulado a cada quadro
   de `from` a `to` (fps da composição), grava keyframes com easing linear e
   **desliga a mola** — depois do bake os keyframes são a verdade e dá para
-  ajustar à mão. É o que o documento estratégico pede ("converter a simulação
+  ajustar à mão. O último keyframe, em `to`, é o alvo keyframado (não a amostra
+  da mola, que ainda está perseguindo o alvo): o osso termina exatamente na pose
+  keyframada. É o que o documento estratégico pede ("converter a simulação
   em keyframes").
 - **UI**: seção de mola em `BoneControls` (switch liga/desliga, sliders de
   rigidez/amortecimento com 1 arraste = 1 undo, botão "Converter mola em
@@ -274,8 +277,8 @@ regenerado, `python3 tools/pack_skill.py --check` → up to date).
 
 **Morph:**
 1. Camada com Puppet → arraste um pin e um ponto da grade → aba Morphs →
-   "Capturar pose atual como morph" → zere o pin/grade (arraste de volta ou
-   "Redefinir grade") → suba o slider de peso: a pose volta.
+   "Capturar pose atual como morph" → suba o slider de peso: a pose volta (zerar
+   a base antes é opcional — o morph já desconta a base).
 2. Toque no ◆ para keyframar o peso em 0 e depois em 1: a expressão anima.
 3. Renomeie tocando no nome e saindo do campo.
 

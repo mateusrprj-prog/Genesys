@@ -544,9 +544,10 @@ mola desligada depois) para ajuste manual.
 **Morph target** (`morphs[]`): `id` (obrigatório), `name`, `gridOffsets` (deslocamento de cada ponto de
 controle da grade, em ordem das linhas) e `pinOffsets` (deslocamento por pin, só os diferentes de zero), e
 `weight` (peso animável 0..1; canal `puppet.morph.<id>.weight`, com timeline, curva e GraphEditor como
-qualquer outra propriedade). A deformação final soma os offsets de cada morph ponderados pelo peso, por cima
-dos pins e da grade. A captura grava a deformação atual (grade + pins no instante) com peso 0 — a pose já
-está na base, então o peso só deve subir depois de zerar a base, senão a deformação dobra.
+qualquer outra propriedade). A deformação final soma, para cada morph, a diferença entre a pose capturada e
+a pose de base, ponderada pelo peso: com peso 1 o morph reproduz a pose capturada (sem somar em dobro por
+cima da base). A captura grava a deformação atual (grade + pins no instante) com peso 0; o fluxo típico é
+capturar, zerar a base e subir o peso.
 
 **Como a deformação dos ossos é calculada:** cada vértice soma, por osso, `peso × (posição transformada −
 posição de repouso)`, onde a transformada é a rotação em torno da base de repouso, pelo ângulo que o osso
@@ -559,7 +560,7 @@ pintados valem (normalizados por ponto, soma no máximo 1; 0 = segue pins/grade)
 **Como a deformação é calculada:** cada vértice da malha soma o deslocamento do seu ponto de controle da grade
 com o deslocamento dos pins: `Σ w·deslocamento / max(1, Σ w)`, onde o peso de um pin é `(1 − (d/r)²)²` (1 no
 pin, 0 no limite do raio, suave nos dois extremos), multiplicado por 2^`priority` (prioridade de sobreposição;
-0 = sem mudança). Por cima disso somam os morphs: cada morph contribui com `peso × seus offsets` (grade e pins). O piso 1 no divisor é o que dá a queda suave: um pin sozinho
+0 = sem mudança). Por cima disso somam os morphs: cada morph contribui com `peso × (pose capturada − base)` (grade e pins). O piso 1 no divisor é o que dá a queda suave: um pin sozinho
 move o vértice sob ele pelo deslocamento inteiro, e cada vez menos até zero no limite do raio; dois pins que
 concordam não somam o deslocamento em dobro. Um pin de rigidez pesa 12× mais e tem deslocamento zero, então
 perto dele a deformação tende a zero. A textura é mapeada na malha deformada, então máscaras, transições e

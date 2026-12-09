@@ -370,10 +370,11 @@ object PuppetOps {
 
     /**
      * Captura a deformação atual (grade + pins no tempo [t]) como um morph novo. O peso nasce
-     * em 0: a pose capturada já está nos pins/na grade, e ligar o morph com peso 1 sem zerar
-     * a base somaria a deformação em dobro. O fluxo é capturar, zerar a base (ou animar os
-     * pins de volta) e dirigir a pose pelo peso do morph — ou capturar várias poses e misturar
-     * os pesos. Pins de rigidez não entram (o offset deles é sempre zero).
+     * em 0. O morph guarda a pose absoluta e o resolve mistura a diferença entre a pose
+     * capturada e a base, ponderada pelo peso: com peso 1 a pose capturada volta inteira, sem
+     * somar em dobro por cima da base. O fluxo típico é capturar, zerar a base e dirigir a
+     * pose pelo peso — ou capturar várias poses e misturar os pesos. Pins de rigidez não
+     * entram (o offset deles é sempre zero).
      */
     fun captureMorph(layer: Layer, t: Double): Layer {
         val p = layer.puppet ?: return layer
@@ -436,7 +437,10 @@ object PuppetOps {
      * Converte a simulação da mola em keyframes (bake): amostra o ângulo simulado a cada quadro
      * de [from] a [to] (a [fps] quadros por segundo), grava os valores no ângulo do osso com
      * easing linear entre eles, e DESLIGA a mola — depois do bake, os keyframes são a verdade
-     * e o ângulo pode ser ajustado à mão, sem a simulação por cima. Sem mola no osso, não faz nada.
+     * e o ângulo pode ser ajustado à mão, sem a simulação por cima. O último keyframe, em [to],
+     * é o alvo keyframado (não a amostra da mola, que ainda está perseguindo o alvo): assim o
+     * osso termina exatamente na pose keyframada e a segura dali em diante, sem congelar
+     * aquém dela. Sem mola no osso, não faz nada.
      */
     fun bakeSpring(layer: Layer, boneId: String, from: Double, to: Double, fps: Double): Layer {
         val p = layer.puppet ?: return layer
@@ -450,7 +454,7 @@ object PuppetOps {
             angle = KeyframeOps.upsert(angle, t, p.springAngle(bone, t), Easing.LINEAR)
             t += step
         }
-        angle = KeyframeOps.upsert(angle, to, p.springAngle(bone, to), Easing.LINEAR)
+        angle = KeyframeOps.upsert(angle, to, bone.angle.at(to), Easing.LINEAR)
         return updateBone(layer, boneId) { it.copy(angle = angle, spring = null) }
     }
 

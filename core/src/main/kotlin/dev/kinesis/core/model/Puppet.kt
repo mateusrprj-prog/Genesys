@@ -92,10 +92,12 @@ data class PuppetSpring(
 /**
  * Um morph target (V9, Puppet Pro parte 3): uma pose nomeada — um conjunto de offsets de grade
  * e/ou de pins relativo à grade de repouso — misturada na deformação com o [weight] animável
- * 0..1. A deformação final soma os offsets de cada morph ponderados pelo seu peso, por cima
- * dos pins e da grade (que continuam valendo). [gridOffsets] tem (cols+1)×(rows+1) entradas em
- * ordem das linhas (o que falta vale zero); [pinOffsets] só guarda os pins com offset diferente
- * de zero (pins de rigidez nunca entram: o offset deles é sempre zero).
+ * 0..1. A deformação final soma, para cada morph, a diferença entre a pose capturada e a pose
+ * de base, ponderada pelo peso: com peso 1 o morph reproduz a pose capturada (sem somar em
+ * dobro por cima da base); com peso 0 não muda nada; vários morphs somam as suas diferenças.
+ * [gridOffsets] tem (cols+1)×(rows+1) entradas em ordem das linhas (o que falta vale zero);
+ * [pinOffsets] só guarda os pins com offset diferente de zero (pins de rigidez nunca entram:
+ * o offset deles é sempre zero).
  */
 @Serializable
 data class PuppetMorph(
@@ -197,34 +199,44 @@ data class Puppet(
         return List(n) { i -> grid.getOrNull(i)?.at(t) ?: Vec2.ZERO }
     }
 
-    /** Contribuição dos morphs à grade no tempo [t]: soma dos offsets ponderados pelos pesos. */
+    /**
+     * Contribuição dos morphs à grade no tempo [t]: para cada morph, a diferença entre a pose
+     * capturada e a grade de base, ponderada pelo peso. Com peso 1 o morph reproduz a pose
+     * capturada (a base cancela); sem isso, ligar o morph com a base ainda na pose somaria
+     * a deformação em dobro. O que falta na lista do morph vale zero (repouso).
+     */
     fun morphGridOffsets(t: Double): List<Vec2> {
         val n = pointCount
         if (morphs.isEmpty()) return List(n) { Vec2.ZERO }
+        val base = gridOffsets(t)
         return List(n) { i ->
             var sx = 0f
             var sy = 0f
             for (m in morphs) {
                 val w = m.weight.at(t)
                 if (w == 0f) continue
-                val o = m.gridOffsets.getOrNull(i) ?: continue
-                sx += w * o.x
-                sy += w * o.y
+                val o = m.gridOffsets.getOrNull(i) ?: Vec2.ZERO
+                sx += w * (o.x - base[i].x)
+                sy += w * (o.y - base[i].y)
             }
             Vec2(sx, sy)
         }
     }
 
-    /** Contribuição dos morphs ao deslocamento do pin [pinId] no tempo [t]. */
-    fun morphPinOffset(pinId: String, t: Double): Vec2 {
+    /**
+     * Contribuição dos morphs ao deslocamento do pin [pinId] no tempo [t]: para cada morph, a
+     * diferença entre a pose capturada (zero quando o morph não inclui o pin) e o deslocamento
+     * de base [base], ponderada pelo peso. Igual à grade: peso 1 reproduz a pose capturada.
+     */
+    fun morphPinOffset(pinId: String, t: Double, base: Vec2): Vec2 {
         var sx = 0f
         var sy = 0f
         for (m in morphs) {
             val w = m.weight.at(t)
             if (w == 0f) continue
-            val o = m.pinOffsets[pinId] ?: continue
-            sx += w * o.x
-            sy += w * o.y
+            val o = m.pinOffsets[pinId] ?: Vec2.ZERO
+            sx += w * (o.x - base.x)
+            sy += w * (o.y - base.y)
         }
         return Vec2(sx, sy)
     }
@@ -357,7 +369,7 @@ fun Puppet.resolve(t: Double): ResolvedPuppet? {
     // Amostrado já no tamanho coerido, para a grade nunca desalinhar da malha (um arquivo
     // escrito à mão com cols/rows fora de 1..16 não quebra o desenho).
     val baseGrid = List(pointCount) { i -> grid.getOrNull(i)?.at(t) ?: Vec2.ZERO }
-    // Morphs (V9, parte 3): os offsets ponderados somam por cima da grade e dos pins.
+    // Morphs (V9, parte 3): a diferença entre a pose capturada e a base, ponderada pelo peso.
     val morphGrid = morphGridOffsets(t)
     val grid = List(pointCount) { i -> baseGrid[i] + morphGrid[i] }
 
@@ -368,7 +380,8 @@ fun Puppet.resolve(t: Double): ResolvedPuppet? {
     val pins = pins.map { p ->
         val rest = if (p.boneId != null) boneById[p.boneId]?.tip ?: Vec2(p.x, p.y) else Vec2(p.x, p.y)
         // Pins de rigidez nunca se movem (nem pelo morph: a pose não os inclui na captura).
-        val o = if (p.isStiffness) Vec2.ZERO else p.offset.at(t) + morphPinOffset(p.id, t)
+        val base = p.offset.at(t)
+        val o = if (p.isStiffness) Vec2.ZERO else base + morphPinOffset(p.id, t, base)
         ResolvedPin(rest.x, rest.y, o.x, o.y, max(p.radius, 1f), p.isStiffness, p.priority)
     }
     val hasPinMotion = pins.any { it.dx != 0f || it.dy != 0f }
