@@ -212,6 +212,7 @@ fun Viewport(
     val scale = vp.width / project.composition.width
 
     fun toView(p: Vec2) = Offset(vp.left + (p.x + project.composition.width / 2f) * scale, vp.top + (p.y + project.composition.height / 2f) * scale)
+    fun toComp(o: Offset) = Vec2((o.x - vp.left) / scale - project.composition.width / 2f, (o.y - vp.top) / scale - project.composition.height / 2f)
 
     val currentScene by rememberUpdatedState(scene)
     val currentMode by rememberUpdatedState(view.mode)
@@ -234,6 +235,10 @@ fun Viewport(
                     var lastTapAt = 0L
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        // Puppet editing owns every touch while it is on (the overlay above
+                        // handles pins and grid points); a viewport gesture here would also
+                        // move the layer under the finger.
+                        if (vm.puppetEditingId.value != null) return@awaitEachGesture
                         val v = currentVp
                         val p0 = vm.current
                         val s = v.width / p0.composition.width
@@ -394,6 +399,7 @@ fun Viewport(
                 null -> Unit
             }
         }
+        PuppetOverlay(vm, project, scene, geometry, ::toView, ::toComp, scale)
         if (drawMode != null) DrawOverlay(drawMode, vp, project.composition.width, project.composition.height, onDrawn, onDrawCancel)
     }
 }
@@ -726,7 +732,8 @@ private fun startGesture(
             }
         }
         layer.hasTransform2D -> {
-            val parent = SceneEvaluator.parentSpace2D(project, id, vm.time.value) ?: Affine2D.IDENTITY
+            // The active camera: a 2D layer under a 3D parent is dragged in its projected parent space.
+            val parent = SceneEvaluator.parentSpace2D(project, id, vm.time.value, scene.camera) ?: Affine2D.IDENTITY
             val inv = parent.inverse() ?: Affine2D.IDENTITY
             val posProp = LayerProps.typed<Vec2>(LayerProps.find(layer, "transform.position")!!)
             val scaleProp = LayerProps.typed<Vec2>(LayerProps.find(layer, "transform.scale")!!)

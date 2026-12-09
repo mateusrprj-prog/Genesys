@@ -14,6 +14,7 @@ import dev.kinesis.core.model.FORMAT_VERSION
 import dev.kinesis.core.model.KnsProject
 import dev.kinesis.core.model.Layer
 import dev.kinesis.core.model.LayerType
+import dev.kinesis.core.model.LightContent
 import dev.kinesis.core.model.Matte
 import dev.kinesis.core.model.Object3DContent
 import dev.kinesis.core.model.ShapeContent
@@ -209,11 +210,20 @@ class FormatTest {
 
         val mixed = base.copy(
             layers = listOf(
+                Layer("lamp", LayerType.LIGHT, light = LightContent()),
+                Layer("s", LayerType.SHAPE, parent = "lamp", shape = ShapeContent()),
+            ),
+        )
+        assertTrue("layer.parentKind" in codes(mixed))
+
+        // Cross-dimension links are valid: a 2D shape may follow a 3D object (and vice versa).
+        val cross = base.copy(
+            layers = listOf(
                 Layer("cube", LayerType.OBJECT3D, object3d = Object3DContent()),
                 Layer("s", LayerType.SHAPE, parent = "cube", shape = ShapeContent()),
             ),
         )
-        assertTrue("layer.parentKind" in codes(mixed))
+        assertTrue("layer.parentKind" !in codes(cross))
 
         val badAsset = base.copy(layers = listOf(Layer("i", LayerType.IMAGE, image = dev.kinesis.core.model.ImageContent("nope"))))
         assertTrue("layer.missingAsset" in codes(badAsset))

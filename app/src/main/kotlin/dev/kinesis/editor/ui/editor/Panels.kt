@@ -653,6 +653,10 @@ fun ParentPickerSheet(vm: EditorViewModel, project: KnsProject, layer: Layer, on
                 style = MaterialTheme.typography.titleMedium, color = KColors.TextPrimary,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+            Text(
+                stringResource(R.string.parent_picker_hint),
+                style = MaterialTheme.typography.bodySmall, color = KColors.TextSecondary,
+            )
             Spacer(Modifier.height(4.dp))
             Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                 ParentRow(

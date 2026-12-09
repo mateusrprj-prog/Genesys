@@ -137,7 +137,13 @@ def v11_to_v12(doc):
     return doc
 
 
-STEPS = {1: v1_to_v2, 2: v2_to_v3, 3: v3_to_v4, 4: v4_to_v5, 5: v5_to_v6, 6: v6_to_v7, 7: v7_to_v8, 8: v8_to_v9, 9: v9_to_v10, 10: v10_to_v11, 11: v11_to_v12}
+def v12_to_v13(doc):
+    """Version 13 only adds an optional field (the `puppet` of a layer: Puppet / mesh warp)."""
+    doc["formatVersion"] = 13
+    return doc
+
+
+STEPS = {1: v1_to_v2, 2: v2_to_v3, 3: v3_to_v4, 4: v4_to_v5, 5: v5_to_v6, 6: v6_to_v7, 7: v7_to_v8, 8: v8_to_v9, 9: v9_to_v10, 10: v10_to_v11, 11: v11_to_v12, 12: v12_to_v13}
 
 
 def migrate(doc, to_version):

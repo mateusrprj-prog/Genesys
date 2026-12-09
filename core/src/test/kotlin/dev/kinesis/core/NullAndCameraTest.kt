@@ -19,6 +19,8 @@ import dev.kinesis.core.model.KnsProject
 import dev.kinesis.core.model.Layer
 import dev.kinesis.core.model.LayerTree
 import dev.kinesis.core.model.LayerType
+import dev.kinesis.core.model.LightContent
+import dev.kinesis.core.model.MediaContent
 import dev.kinesis.core.model.NullContent
 import dev.kinesis.core.model.Object3DContent
 import dev.kinesis.core.model.ShapeContent
@@ -97,13 +99,18 @@ class NullAndCameraTest {
         fun codes(vararg layers: Layer) = ProjectValidator.validate(project(*layers)).errors.map { it.code }
         assertTrue(codes(shape("c", "n"), nul2("n")).isEmpty())
         assertTrue(codes(cube("c", "n"), nul3("n")).isEmpty())
-        assertEquals(listOf("layer.parentKind"), codes(shape("c", "n"), nul3("n")))
-        assertEquals(listOf("layer.parentKind"), codes(cube("c", "n"), nul2("n")))
-        // Cameras and lights can ride a 3D null but never be a parent.
+        // Cross-dimension links are valid now: a 2D layer under a 3D null is evaluated in 3D space.
+        assertTrue(codes(shape("c", "n"), nul3("n")).isEmpty())
+        assertTrue(codes(cube("c", "n"), nul2("n")).isEmpty())
+        // Cameras can ride a 3D null and can be parents; lights and audio still cannot be parents.
         assertTrue(codes(Layer("cam", LayerType.CAMERA, duration = 10.0, parent = "n", camera = CameraContent()), nul3("n")).isEmpty())
-        assertEquals(listOf("layer.parentKind"), codes(cube("c", "cam"), Layer("cam", LayerType.CAMERA, duration = 10.0, camera = CameraContent())))
-        // A null may have a null parent of the same dimension.
+        assertTrue(codes(cube("c", "cam"), Layer("cam", LayerType.CAMERA, duration = 10.0, camera = CameraContent())).isEmpty())
+        assertEquals(listOf("layer.parentKind"), codes(cube("c", "lamp"), Layer("lamp", LayerType.LIGHT, duration = 10.0, light = LightContent())))
+        // The audio layer also reports its missing asset, but the parent error is the one under test.
+        assertTrue("layer.parentKind" in codes(shape("c", "snd"), Layer("snd", LayerType.AUDIO, duration = 10.0, audio = MediaContent("nope"))))
+        // A null may have a null parent of either dimension.
         assertTrue(codes(nul2("a", parent = "b"), nul2("b")).isEmpty())
+        assertTrue(codes(nul3("a", parent = "b"), nul2("b")).isEmpty())
     }
 
     @Test
@@ -165,10 +172,10 @@ class NullAndCameraTest {
     }
 
     @Test
-    fun parentingTo2DAndToTheWrongDimensionIsHandled() {
+    fun parentingAcrossDimensionsIsAllowed() {
         val p = project(nul3("n3"), nul2("n2"), shape("c"), cube("o"))
-        assertEquals(p, TimelineOps.setParent(p, "c", "n3", 0.0))
-        assertEquals(p, TimelineOps.setParent(p, "o", "n2", 0.0))
+        assertEquals("n3", LayerTree.find(TimelineOps.setParent(p, "c", "n3", 0.0), "c")!!.parent)
+        assertEquals("n2", LayerTree.find(TimelineOps.setParent(p, "o", "n2", 0.0), "o")!!.parent)
         assertEquals(p, TimelineOps.setParent(p, "o", "missing", 0.0))
         assertEquals("n2", LayerTree.find(TimelineOps.setParent(p, "c", "n2", 0.0), "c")!!.parent)
     }

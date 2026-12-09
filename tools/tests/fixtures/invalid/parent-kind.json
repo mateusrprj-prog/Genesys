@@ -1,26 +1,26 @@
 {
+  "assets": [],
+  "composition": {
+    "duration": 10,
+    "fps": 30,
+    "height": 1920,
+    "width": 1080
+  },
   "format": "knsproj",
   "formatVersion": 1,
-  "composition": {
-    "width": 1080,
-    "height": 1920,
-    "fps": 30,
-    "duration": 10
-  },
-  "assets": [],
   "layers": [
     {
-      "id": "cube",
-      "type": "object3d",
-      "object3d": {}
+      "id": "lamp",
+      "light": {},
+      "type": "light"
     },
     {
       "id": "s",
-      "type": "shape",
+      "parent": "lamp",
       "shape": {
         "kind": "rectangle"
       },
-      "parent": "cube"
+      "type": "shape"
     }
   ]
 }

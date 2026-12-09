@@ -21,6 +21,9 @@ import dev.kinesis.core.edit.KeyframeClip
 import dev.kinesis.core.edit.KeyframeClipboard
 import dev.kinesis.core.edit.History
 import dev.kinesis.core.edit.TimelineOps
+import dev.kinesis.core.edit.PuppetOps
+import dev.kinesis.core.math.Vec2
+import dev.kinesis.core.model.PuppetPinKind
 import dev.kinesis.core.edit.Factory
 import dev.kinesis.core.scene.SceneEvaluator
 import dev.kinesis.core.scene.EditorCamera
@@ -615,6 +618,93 @@ class EditorViewModel(app: Application, val projectId: String) : AndroidViewMode
         else -> R.string.living_manga_title
     })
 
+    // ------------------------------------------------------------------ puppet / mesh warp (Genesys V7)
+
+    /** Layer whose pins/grid the preview overlay is editing right now (null = puppet mode off). */
+    private val _puppetEditingId = MutableStateFlow<String?>(null)
+    val puppetEditingId: StateFlow<String?> = _puppetEditingId.asStateFlow()
+
+    fun setPuppetEditing(id: String?) { _puppetEditingId.value = id }
+
+    /** Pins or grid: what the overlay edits (shared by the panel and the overlay). */
+    private val _puppetMode = MutableStateFlow(PuppetEditMode.PINS)
+    val puppetMode: StateFlow<PuppetEditMode> = _puppetMode.asStateFlow()
+
+    fun setPuppetMode(mode: PuppetEditMode) { _puppetMode.value = mode }
+
+    /** Pin selected in the panel/overlay (null = none). */
+    private val _puppetSelectedPin = MutableStateFlow<String?>(null)
+    val puppetSelectedPin: StateFlow<String?> = _puppetSelectedPin.asStateFlow()
+
+    fun setPuppetSelectedPin(id: String?) { _puppetSelectedPin.value = id }
+
+    /** Grid point selected in the panel/overlay (index em ordem das linhas, null = none). */
+    private val _puppetSelectedGrid = MutableStateFlow<Int?>(null)
+    val puppetSelectedGrid: StateFlow<Int?> = _puppetSelectedGrid.asStateFlow()
+
+    fun setPuppetSelectedGrid(index: Int?) { _puppetSelectedGrid.value = index }
+
+    /** Turns Puppet on for [layerId] (grade 4×4, sem pins) or off (remove a deformação). One undo step. */
+    fun setPuppetEnabled(layerId: String, on: Boolean) =
+        updateLayer(layerId) { PuppetOps.setEnabled(it, on) }
+
+    /** Adds a pin at [at] (pixels locais da camada). One undo step. */
+    fun puppetAddPin(layerId: String, at: Vec2, radius: Float, kind: PuppetPinKind = PuppetPinKind.DEFORM) =
+        updateLayer(layerId) { PuppetOps.addPin(it, at, radius, kind) }
+
+    fun puppetRemovePin(layerId: String, pinId: String) =
+        updateLayer(layerId) { PuppetOps.removePin(it, pinId) }
+
+    fun puppetSetPinRadius(layerId: String, pinId: String, radius: Float, coalesceKey: String? = null) =
+        updateLayer(layerId, coalesceKey) { PuppetOps.updatePin(it, pinId) { pin -> pin.copy(radius = radius.coerceAtLeast(1f)) } }
+
+    fun puppetSetPinKind(layerId: String, pinId: String, kind: PuppetPinKind) =
+        updateLayer(layerId) { PuppetOps.updatePin(it, pinId) { pin -> pin.copy(kind = kind) } }
+
+    /**
+     * Drags a pin: [offset] is the displacement from the pin's rest position at the playhead.
+     * Edits sharing a [coalesceKey] (one drag) become a single undo step; call [endGesture] at the end.
+     */
+    fun puppetMovePin(layerId: String, pinId: String, offset: Vec2, coalesceKey: String) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val t = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layerId, coalesceKey) { PuppetOps.setPinOffset(it, pinId, t, offset) }
+    }
+
+    /** Toggles the keyframe of a pin's displacement at the playhead. One undo step. */
+    fun puppetTogglePinKeyframe(layerId: String, pinId: String) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val t = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layerId) { PuppetOps.togglePinKeyframe(it, pinId, t) }
+    }
+
+    fun puppetClearPinKeyframes(layerId: String, pinId: String) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val t = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layerId) { PuppetOps.clearPinKeyframes(it, pinId, t) }
+    }
+
+    /** Resizes the warp grid, keeping the offsets of the points that survive. One undo step. */
+    fun puppetSetGridSize(layerId: String, cols: Int, rows: Int) =
+        updateLayer(layerId) { PuppetOps.setGridSize(it, cols, rows) }
+
+    /** Drags a grid control point ([index] em ordem das linhas). One drag = one undo step (see [puppetMovePin]). */
+    fun puppetMoveGridPoint(layerId: String, index: Int, offset: Vec2, coalesceKey: String) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val t = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layerId, coalesceKey) { PuppetOps.setGridOffset(it, index, t, offset) }
+    }
+
+    fun puppetToggleGridKeyframe(layerId: String, index: Int) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val t = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layerId) { PuppetOps.toggleGridKeyframe(it, index, t) }
+    }
+
+    /** Zeros every grid offset. One undo step. */
+    fun puppetResetGrid(layerId: String) =
+        updateLayer(layerId) { PuppetOps.resetGrid(it) }
+
     /**
      * Runs a script command in the isolated plugin process and applies what it returned, after checking it, as one
      * undo step. Errors (including time-outs and crashes of the script) only produce a message.
@@ -798,8 +888,9 @@ class EditorViewModel(app: Application, val projectId: String) : AndroidViewMode
     /**
      * Links [id] to [parentId] (or unlinks when null) and confirms with a notice, like the reference
      * editor's "1 layer(s) following the chosen parent" toast. Picking the parent the layer already
-     * has is a no-op. The candidates the picker shows are siblings that pass [TimelineOps.canParent],
-     * so the link always applies (no silent refusal, no cycle: a sibling can never be a descendant).
+     * has is a no-op. The candidates the picker shows are siblings that pass [TimelineOps.canParent] —
+     * any dimension, including cameras — so the link always applies (no silent refusal, no cycle: a
+     * sibling can never be a descendant).
      */
     fun linkParent(id: String, parentId: String?, parentName: String?) {
         val layer = LayerTree.find(current, id) ?: return

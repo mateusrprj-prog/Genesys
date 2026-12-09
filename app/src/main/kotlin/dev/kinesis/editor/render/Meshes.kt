@@ -78,6 +78,70 @@ class GpuModel(val parts: List<Part>, val normalization: Mat4, private val textu
     }
 }
 
+/**
+ * A subdivided grid for Puppet / mesh warp: positions are re-uploaded every frame the layer is
+ * drawn (they are displaced on the CPU by [dev.kinesis.core.model.PuppetDeform]), UVs and indices
+ * are fixed for the grid size. Positions at location 0 (vec2), UVs at location 2, matching
+ * `puppet.vert`. One instance per puppet layer, kept by the [Compositor].
+ */
+class PuppetMesh {
+    private var vao = 0
+    private var posVbo = 0
+    private var uvVbo = 0
+    private var ibo = 0
+    private var cols = -1
+    private var rows = -1
+    private var indexCount = 0
+
+    /** Uploads the deformed [positions] (x, y per vertex, row-major) for a [cols]×[rows] grid. */
+    fun update(positions: FloatArray, cols: Int, rows: Int) {
+        if (vao == 0) {
+            val vaos = IntArray(1)
+            GLES30.glGenVertexArrays(1, vaos, 0)
+            vao = vaos[0]
+            val bufs = IntArray(3)
+            GLES30.glGenBuffers(3, bufs, 0)
+            posVbo = bufs[0]; uvVbo = bufs[1]; ibo = bufs[2]
+        }
+        if (cols != this.cols || rows != this.rows) {
+            this.cols = cols
+            this.rows = rows
+            val uvs = dev.kinesis.core.model.PuppetDeform.uvs(cols, rows)
+            val idx = dev.kinesis.core.model.PuppetDeform.indices(cols, rows)
+            indexCount = idx.size
+            GLES30.glBindVertexArray(vao)
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, uvVbo)
+            GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, uvs.size * 4, Gl.floatBuffer(uvs), GLES30.GL_STATIC_DRAW)
+            GLES30.glEnableVertexAttribArray(2)
+            GLES30.glVertexAttribPointer(2, 2, GLES30.GL_FLOAT, false, 8, 0)
+            GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ibo)
+            GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, idx.size * 4, Gl.intBuffer(idx), GLES30.GL_STATIC_DRAW)
+            GLES30.glBindVertexArray(0)
+        }
+        GLES30.glBindVertexArray(vao)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, posVbo)
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, positions.size * 4, Gl.floatBuffer(positions), GLES30.GL_DYNAMIC_DRAW)
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 8, 0)
+        GLES30.glBindVertexArray(0)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, 0)
+    }
+
+    fun draw() {
+        if (vao == 0 || indexCount == 0) return
+        GLES30.glBindVertexArray(vao)
+        GLES30.glDrawElements(GLES30.GL_TRIANGLES, indexCount, GLES30.GL_UNSIGNED_INT, 0)
+        GLES30.glBindVertexArray(0)
+    }
+
+    fun release() {
+        if (vao != 0) GLES30.glDeleteVertexArrays(1, intArrayOf(vao))
+        if (posVbo != 0 || uvVbo != 0 || ibo != 0) GLES30.glDeleteBuffers(3, intArrayOf(posVbo, uvVbo, ibo))
+        vao = 0; posVbo = 0; uvVbo = 0; ibo = 0; cols = -1; rows = -1; indexCount = 0
+    }
+}
+
 class MeshCache(private val files: AssetFiles, private val typefaces: TypefaceProvider) {
     private val primitives = HashMap<Primitive, GpuMesh>()
     private val models = HashMap<String, GpuModel?>()

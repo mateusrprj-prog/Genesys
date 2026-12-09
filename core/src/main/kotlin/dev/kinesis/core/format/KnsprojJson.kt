@@ -127,7 +127,7 @@ object JsonPretty {
  * version N and returns one of version N + 1.
  */
 object Migrations {
-    private val steps: Map<Int, (JsonObject) -> JsonObject> = mapOf(1 to ::v1ToV2, 2 to ::v2ToV3, 3 to ::v3ToV4, 4 to ::v4ToV5, 5 to ::v5ToV6, 6 to ::v6ToV7, 7 to ::v7ToV8, 8 to ::v8ToV9, 9 to ::v9ToV10, 10 to ::v10ToV11, 11 to ::v11ToV12)
+    private val steps: Map<Int, (JsonObject) -> JsonObject> = mapOf(1 to ::v1ToV2, 2 to ::v2ToV3, 3 to ::v3ToV4, 4 to ::v4ToV5, 5 to ::v5ToV6, 6 to ::v6ToV7, 7 to ::v7ToV8, 8 to ::v8ToV9, 9 to ::v9ToV10, 10 to ::v10ToV11, 11 to ::v11ToV12, 12 to ::v12ToV13)
 
     fun migrate(root: JsonObject, fromVersion: Int): JsonObject {
         var doc = root
@@ -139,6 +139,9 @@ object Migrations {
         }
         return JsonObject(doc + ("formatVersion" to JsonPrimitive(FORMAT_VERSION)))
     }
+
+    /** Version 13 only adds an optional field (the `puppet` of a layer: Puppet / mesh warp), so version 12 documents are valid as they are. */
+    fun v12ToV13(doc: JsonObject): JsonObject = JsonObject(doc + ("formatVersion" to JsonPrimitive(13)))
 
     /** Version 3 only adds optional fields (expressions, text property animators), so version 2 documents are valid as they are. */
     fun v2ToV3(doc: JsonObject): JsonObject = JsonObject(doc + ("formatVersion" to JsonPrimitive(3)))

@@ -32,6 +32,7 @@ import java.io.File
  * - `schema/knsproj-v10.schema.json` — the v9 schema plus the retro and glitch effects of 0.1.8 (8-bit, PixDither, Pixel Encoder, Kernel, Signal Analog, Glitchify, Dissolve Shake);
  * - `schema/knsproj-v11.schema.json` — the v10 schema plus the Copy Background effect;
  * - `schema/knsproj-v12.schema.json` — the v11 schema with the cut-out recipe of a clip renamed from `roto` to `cutout`;
+ * - `schema/knsproj-v13.schema.json` — the v12 schema plus the Puppet / mesh warp (`puppet` of a layer);
  * - `tools/knsproj/effects.json` — the registry for the Python validator;
  * - the effects table of `docs/knsproj.md`.
  *
@@ -78,6 +79,9 @@ class RegistryArtifactsTest {
 
     @Test
     fun schemaV12() = check(File(root, "schema/knsproj-v12.schema.json"), JsonPretty.print(buildSchemaV12()) + "\n")
+
+    @Test
+    fun schemaV13() = check(File(root, "schema/knsproj-v13.schema.json"), JsonPretty.print(buildSchemaV13()) + "\n")
 
     @Test
     fun pythonRegistry() = check(File(root, "tools/knsproj/effects.json"), JsonPretty.print(registryJson()) + "\n")
@@ -185,7 +189,7 @@ class RegistryArtifactsTest {
         val v3 = buildSchemaV3()
         val defs = LinkedHashMap(v3.getValue("\$defs").jsonObject)
         defs["nullContent"] = obj(
-            "description" to str("Content of a null layer. A null layer draws nothing; other layers of the same dimension can use it as parent. 2D nulls use `transform`, 3D nulls (`threeD`: true) use `transform3d`."),
+            "description" to str("Content of a null layer. A null layer draws nothing; other layers can use it as parent, in either dimension (a 2D layer under a 3D null is evaluated in 3D space and projected by the camera). 2D nulls use `transform`, 3D nulls (`threeD`: true) use `transform3d`."),
             "type" to str("object"),
             "properties" to obj("threeD" to obj("type" to str("boolean"), "description" to str("true for a 3D null object (default false)."))),
             "additionalProperties" to JsonPrimitive(false),
@@ -563,6 +567,59 @@ class RegistryArtifactsTest {
         val m = LinkedHashMap(v11)
         m["\$id"] = str("https://github.com/gustajunq/kinesis/schema/knsproj-v12.schema.json")
         m["title"] = str("Kinesis project (.knsproj) — project.json, format version 12")
+        m["\$defs"] = JsonObject(defs)
+        m["properties"] = JsonObject(props)
+        return JsonObject(m)
+    }
+
+    /**
+     * Version 13 = version 12 plus the Puppet / mesh warp of 2D layers: `layer.puppet` with deform
+     * and stiffness pins (animated offsets) and a warp grid of animated control points.
+     */
+    private fun buildSchemaV13(): JsonObject {
+        val v12 = buildSchemaV12()
+        val defs = LinkedHashMap(v12.getValue("\$defs").jsonObject)
+        defs["puppetPin"] = obj(
+            "description" to str("A Puppet pin on a 2D layer: rest position [x, y] in layer-local pixels, animated offset from it, influence radius, and kind (deform drags the area around it; stiffness anchors it)."),
+            "type" to str("object"),
+            "properties" to obj(
+                "id" to obj("type" to str("string"), "minLength" to JsonPrimitive(1)),
+                "x" to obj("type" to str("number")),
+                "y" to obj("type" to str("number")),
+                "offset" to ref("animVec2"),
+                "radius" to num(1, 100000, "Influence radius in layer-local pixels (default a quarter of the layer's longest side)."),
+                "kind" to obj("type" to str("string"), "enum" to JsonArray(listOf(str("deform"), str("stiffness"))), "description" to str("deform (default): dragging the pin deforms the area around it. stiffness: the pin never moves and holds nearby deformation back.")),
+            ),
+            "additionalProperties" to JsonPrimitive(false),
+            "required" to JsonArray(listOf(str("id"), str("x"), str("y"))),
+        )
+        defs["puppet"] = obj(
+            "description" to str("Puppet / mesh warp of a 2D layer (pins + warp grid). Absent = no deformation; a puppet with no displaced pin and no displaced grid point draws the layer unchanged."),
+            "type" to str("object"),
+            "properties" to obj(
+                "enabled" to obj("type" to str("boolean")),
+                "cols" to obj("type" to str("integer"), "minimum" to JsonPrimitive(1), "maximum" to JsonPrimitive(16), "description" to str("Warp grid cells across (default 4).")),
+                "rows" to obj("type" to str("integer"), "minimum" to JsonPrimitive(1), "maximum" to JsonPrimitive(16), "description" to str("Warp grid cells down (default 4).")),
+                "pins" to obj("type" to str("array"), "items" to ref("puppetPin")),
+                "grid" to obj(
+                    "type" to str("array"), "items" to ref("animVec2"),
+                    "description" to str("Animated offset of each grid control point, row-major (top to bottom), (cols+1)*(rows+1) entries; missing entries are zero."),
+                ),
+            ),
+            "additionalProperties" to JsonPrimitive(false),
+        )
+        val layer = defs.getValue("layer").jsonObject
+        val layerProps = LinkedHashMap<String, JsonElement>()
+        for ((k, v) in layer.getValue("properties").jsonObject) {
+            layerProps[k] = v
+            if (k == "effects") layerProps["puppet"] = ref("puppet")
+        }
+        defs["layer"] = JsonObject(LinkedHashMap(layer).also { it["properties"] = JsonObject(layerProps) })
+        val props = LinkedHashMap<String, JsonElement>()
+        for ((k, v) in v12.getValue("properties").jsonObject) props[k] = if (k == "formatVersion") obj("const" to JsonPrimitive(13)) else v
+        val m = LinkedHashMap(v12)
+        m["\$id"] = str("https://github.com/gustajunq/kinesis/schema/knsproj-v13.schema.json")
+        m["title"] = str("Kinesis project (.knsproj) — project.json, format version 13")
         m["\$defs"] = JsonObject(defs)
         m["properties"] = JsonObject(props)
         return JsonObject(m)

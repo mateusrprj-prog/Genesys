@@ -22,6 +22,7 @@ import dev.kinesis.core.model.MatteMode
 import dev.kinesis.core.model.ParamType
 import dev.kinesis.core.model.ParamUnit
 import dev.kinesis.core.model.Primitive
+import dev.kinesis.core.model.PuppetDeform
 import dev.kinesis.core.model.Shading
 import dev.kinesis.core.model.Text3D
 import dev.kinesis.core.scene.Content2D
@@ -126,6 +127,9 @@ data class RenderSettings(
  */
 class Compositor(private val res: RenderResources) {
     private var output: RenderTarget? = null
+
+    /** One deformable grid per puppet layer (reused across frames; positions re-uploaded). */
+    private val puppetMeshes = HashMap<String, PuppetMesh>()
 
     /** Layer being drawn (for error reports: which layer failed, e.g. out of memory). */
     @Volatile
@@ -267,6 +271,8 @@ class Compositor(private val res: RenderResources) {
     fun release() {
         output?.release()
         output = null
+        puppetMeshes.values.forEach { it.release() }
+        puppetMeshes.clear()
     }
 
     // ------------------------------------------------------------------ node dispatch
@@ -418,19 +424,26 @@ class Compositor(private val res: RenderResources) {
         val rasterScale = n.matrix.approximateScale() * ctx.scale
         when (val c = n.content) {
             is Content2D.Text -> res.content.text(n.layerId, c, rasterScale)?.let {
-                drawTexture2D(it.texture, it.rect, mvp, target, opacity, blend, n.masks, n.wipe)
+                if (n.puppet != null) drawPuppet2D(n, it.texture, it.rect, mvp, target, opacity, blend)
+                else drawTexture2D(it.texture, it.rect, mvp, target, opacity, blend, n.masks, n.wipe)
             }
             is Content2D.Shape -> res.content.shape(n.layerId, c, rasterScale)?.let {
-                drawTexture2D(it.texture, it.rect, mvp, target, opacity, blend, n.masks, n.wipe)
+                if (n.puppet != null) drawPuppet2D(n, it.texture, it.rect, mvp, target, opacity, blend)
+                else drawTexture2D(it.texture, it.rect, mvp, target, opacity, blend, n.masks, n.wipe)
             }
             is Content2D.Image -> res.images.get(c.assetId)?.let { img ->
                 val rect = RectF(-img.width / 2f, -img.height / 2f, img.width / 2f, img.height / 2f)
-                drawTexture2D(img.texture, rect, mvp, target, opacity, blend, n.masks, n.wipe)
+                if (n.puppet != null) drawPuppet2D(n, img.texture, rect, mvp, target, opacity, blend)
+                else drawTexture2D(img.texture, rect, mvp, target, opacity, blend, n.masks, n.wipe)
             }
             is Content2D.Video -> res.videos.frame(n.layerId, c.assetId, c.sourceTime)?.let { v ->
                 // Packed alpha: the visible picture is the left half of the frame.
                 val w = if (c.alphaPacked) v.width / 2f else v.width.toFloat()
                 val rect = RectF(-w / 2f, -v.height / 2f, w / 2f, v.height / 2f)
+                if (n.puppet != null) {
+                    drawPuppetVideo(n, v, rect, mvp, target, opacity, blend, c.alphaPacked)
+                    return@let
+                }
                 target.bind()
                 applyBlend(blend)
                 val p = res.shaders.get("quad.vert", "quad_oes.frag")
@@ -452,6 +465,40 @@ class Compositor(private val res: RenderResources) {
         bindTexture2D(0, texture)
         p.set1i("u_texture", 0)
         res.quad.draw()
+    }
+
+    /**
+     * Puppet / mesh warp: the layer's texture on a subdivided grid whose vertices are displaced
+     * on the CPU ([PuppetDeform]). Same uniforms as the rigid quad path, so masks, wipes, opacity
+     * and blend behave the same; effects and motion blur wrap this draw, like the quad path.
+     */
+    private fun drawPuppet2D(n: Node2D, texture: Int, rect: RectF, mvp: Mat4, target: RenderTarget, opacity: Float, blend: BlendMode) {
+        val puppet = n.puppet ?: return
+        val mesh = puppetMeshes.getOrPut(n.layerId) { PuppetMesh() }
+        mesh.update(PuppetDeform.deform(rect.left, rect.top, rect.right, rect.bottom, puppet), puppet.cols, puppet.rows)
+        target.bind()
+        applyBlend(blend)
+        val p = res.shaders.get("puppet.vert", "quad.frag")
+        setupQuad(p, mvp, rect, flipY = false, texMatrix = IDENTITY, opacity = opacity, premultiplied = true, masks = n.masks, maskMatrix = null, wipe = n.wipe)
+        bindTexture2D(0, texture)
+        p.set1i("u_texture", 0)
+        mesh.draw()
+    }
+
+    /** Puppet / mesh warp of a video frame (OES texture, same fragment shader as the quad path). */
+    private fun drawPuppetVideo(n: Node2D, v: VideoFrameSource, rect: RectF, mvp: Mat4, target: RenderTarget, opacity: Float, blend: BlendMode, alphaPacked: Boolean) {
+        val puppet = n.puppet ?: return
+        val mesh = puppetMeshes.getOrPut(n.layerId) { PuppetMesh() }
+        mesh.update(PuppetDeform.deform(rect.left, rect.top, rect.right, rect.bottom, puppet), puppet.cols, puppet.rows)
+        target.bind()
+        applyBlend(blend)
+        val p = res.shaders.get("puppet.vert", "quad_oes.frag")
+        setupQuad(p, mvp, rect, flipY = true, texMatrix = v.texMatrix, opacity = opacity, premultiplied = true, masks = n.masks, maskMatrix = null, wipe = n.wipe, alphaPacked = alphaPacked)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, v.texture)
+        p.set1i("u_texture", 0)
+        mesh.draw()
+        GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0)
     }
 
     /** Draws an offscreen layer (composition-sized) into [target] through [post]. */

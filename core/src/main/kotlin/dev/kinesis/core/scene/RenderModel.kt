@@ -19,6 +19,7 @@ import dev.kinesis.core.model.MaskShape
 import dev.kinesis.core.model.MatteMode
 import dev.kinesis.core.model.PathSpec
 import dev.kinesis.core.model.Primitive
+import dev.kinesis.core.model.ResolvedPuppet
 import dev.kinesis.core.model.ShapeKind
 import dev.kinesis.core.model.StrokeCap
 import dev.kinesis.core.model.StrokeJoin
@@ -224,6 +225,8 @@ class Node2D(
     val matte: MatteRef?,
     val wipe: WipeState?,
     val content: Content2D,
+    /** Puppet / mesh warp resolvido no tempo do quadro; null = sem deformação (caminho rápido). */
+    val puppet: ResolvedPuppet? = null,
 ) : RenderNode()
 
 class ResolvedMaterial(

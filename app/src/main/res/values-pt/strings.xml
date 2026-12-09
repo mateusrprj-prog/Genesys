@@ -199,6 +199,7 @@
     <string name="parent_new_null">Novo nulo</string>
     <string name="parent_picker_title">Vincular camada</string>
     <string name="parent_removed">Vínculo com o pai removido</string>
+    <string name="parent_picker_hint">Camadas 2D e 3D podem se vincular. Uma camada 2D com pai 3D é desenhada no espaço 3D; uma camada com pai câmera acompanha a visão.</string>
     <string name="path_hint">Arraste os quadradinhos no viewport para mover os pontos.</string>
     <string name="pause">Pausar</string>
     <string name="play">Reproduzir</string>
@@ -368,8 +369,8 @@
     <string name="your_projects">SEUS PROJETOS</string>
     <string name="layer_null">Nulo</string>
     <string name="null_3d">Nulo 3D</string>
-    <string name="null_hint_2d">Camada invisível que só carrega uma transformação. Use-a como pai de outras camadas 2D para mover, girar e escalar todas juntas. Não aparece no vídeo exportado.</string>
-    <string name="null_hint_3d">Camada 3D invisível que só carrega uma transformação. Use-a como pai de objetos 3D, câmeras e luzes (rigs, órbitas). Não aparece no vídeo exportado.</string>
+    <string name="null_hint_2d">Camada invisível que só carrega uma transformação. Use-a como pai de outras camadas para mover, girar e escalar todas juntas — 2D ou 3D. Não aparece no vídeo exportado.</string>
+    <string name="null_hint_3d">Camada 3D invisível que só carrega uma transformação. Use-a como pai de objetos 3D, câmeras e luzes (rigs, órbitas) — camadas 2D com ela de pai são desenhadas no espaço 3D. Não aparece no vídeo exportado.</string>
     <string name="camera_aim_rotation">Apontar por rotação</string>
     <string name="camera_aim_target">Apontar para o alvo</string>
     <string name="camera_rotation_hint">Posição e rotação são independentes. Arraste no viewport para girar a câmera sem mover a posição; use pinça para avançar e recuar.</string>
@@ -800,4 +801,29 @@
     <string name="camera_affects_2d">Mover camadas 2D também</string>
     <string name="camera_affects_2d_hint">Movimento, zoom (z), giro e campo de visão da câmera também movem as camadas 2D; inclinar a câmera mantém elas planas.</string>
     <string name="le_opacity_more">Opacidade e mais</string>
+    <!-- Puppet / mesh warp (V7) -->
+    <string name="le_puppet">Puppet</string>
+    <string name="puppet_title">Puppet e malha</string>
+    <string name="puppet_enable">Deformar esta camada</string>
+    <string name="puppet_hint">Pins e a grade deformam a camada como o Puppet Tool: arraste um pin para deformar a região ao redor, ou arraste os pontos da grade.</string>
+    <string name="puppet_edit">Editar pins no preview</string>
+    <string name="puppet_editing">Editando pins — toque na camada para adicionar um pin, arraste um pin para deformar</string>
+    <string name="puppet_done">Concluir edição</string>
+    <string name="puppet_mode">Modo</string>
+    <string name="puppet_mode_pins">Pins</string>
+    <string name="puppet_mode_grid">Grade</string>
+    <string name="puppet_pin">Pin %1$d</string>
+    <string name="puppet_pin_stiffness">Pin de rigidez</string>
+    <string name="puppet_pin_stiffness_hint">Um pin de rigidez ancora a região: ele não deforma, e segura a deformação por perto.</string>
+    <string name="puppet_radius">Raio de influência</string>
+    <string name="puppet_remove_pin">Remover pin</string>
+    <string name="puppet_grid_cols">Colunas</string>
+    <string name="puppet_grid_rows">Linhas</string>
+    <string name="puppet_reset_grid">Redefinir grade</string>
+    <string name="puppet_remove">Remover Puppet</string>
+    <string name="puppet_no_pin">Toque na camada no preview para adicionar um pin.</string>
+    <string name="puppet_grid_hint">Arraste um ponto da grade no preview para deformar a camada.</string>
+    <string name="puppet_keyframe">Keyframe aqui</string>
+    <string name="puppet_keyframe_remove">Remover keyframe aqui</string>
+    <string name="puppet_animated">Animado no playhead</string>
 </resources>

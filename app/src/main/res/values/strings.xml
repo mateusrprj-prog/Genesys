@@ -199,6 +199,7 @@
     <string name="parent_new_null">New null</string>
     <string name="parent_picker_title">Link layer</string>
     <string name="parent_removed">Parent link removed</string>
+    <string name="parent_picker_hint">2D and 3D layers can link to each other. A 2D layer under a 3D parent is drawn in 3D space; a layer under a camera follows the view.</string>
     <string name="path_hint">Drag the square handles in the viewport to move points.</string>
     <string name="pause">Pause</string>
     <string name="play">Play</string>
@@ -368,8 +369,8 @@
     <string name="your_projects">YOUR PROJECTS</string>
     <string name="layer_null">Null</string>
     <string name="null_3d">3D null</string>
-    <string name="null_hint_2d">Invisible layer that only carries a transform. Make it the parent of other 2D layers to move, rotate and scale them together. It is not in the exported video.</string>
-    <string name="null_hint_3d">Invisible 3D layer that only carries a transform. Make it the parent of 3D objects, cameras and lights (rigs, orbits). It is not in the exported video.</string>
+    <string name="null_hint_2d">Invisible layer that only carries a transform. Make it the parent of other layers to move, rotate and scale them together — 2D or 3D layers. It is not in the exported video.</string>
+    <string name="null_hint_3d">Invisible 3D layer that only carries a transform. Make it the parent of 3D objects, cameras and lights (rigs, orbits) — 2D layers under it are drawn in 3D space. It is not in the exported video.</string>
     <string name="camera_aim_rotation">Aim by rotation</string>
     <string name="camera_aim_target">Aim at target</string>
     <string name="camera_rotation_hint">Position and rotation are independent. Drag in the viewport to turn the camera in place; pinch to dolly forward and back.</string>
@@ -800,4 +801,29 @@
     <string name="camera_affects_2d">Also moves 2D layers</string>
     <string name="camera_affects_2d_hint">Pan, zoom (z), roll and field of view of the camera move the 2D layers too; tilting keeps them flat.</string>
     <string name="le_opacity_more">Opacity &amp; more</string>
+    <!-- Puppet / mesh warp (V7) -->
+    <string name="le_puppet">Puppet</string>
+    <string name="puppet_title">Puppet &amp; mesh warp</string>
+    <string name="puppet_enable">Deform this layer</string>
+    <string name="puppet_hint">Pins and the warp grid bend the layer like the Puppet Tool: drag a pin to deform the area around it, or drag the grid points.</string>
+    <string name="puppet_edit">Edit pins on the preview</string>
+    <string name="puppet_editing">Editing pins — tap the layer to add a pin, drag a pin to deform</string>
+    <string name="puppet_done">Done editing</string>
+    <string name="puppet_mode">Mode</string>
+    <string name="puppet_mode_pins">Pins</string>
+    <string name="puppet_mode_grid">Grid</string>
+    <string name="puppet_pin">Pin %1$d</string>
+    <string name="puppet_pin_stiffness">Stiffness pin</string>
+    <string name="puppet_pin_stiffness_hint">A stiffness pin anchors its area: it does not deform, and it holds nearby deformation back.</string>
+    <string name="puppet_radius">Influence radius</string>
+    <string name="puppet_remove_pin">Remove pin</string>
+    <string name="puppet_grid_cols">Columns</string>
+    <string name="puppet_grid_rows">Rows</string>
+    <string name="puppet_reset_grid">Reset grid</string>
+    <string name="puppet_remove">Remove Puppet</string>
+    <string name="puppet_no_pin">Tap the layer on the preview to add a pin.</string>
+    <string name="puppet_grid_hint">Drag a grid point on the preview to warp the layer.</string>
+    <string name="puppet_keyframe">Keyframe here</string>
+    <string name="puppet_keyframe_remove">Remove keyframe here</string>
+    <string name="puppet_animated">Animated at the playhead</string>
 </resources>

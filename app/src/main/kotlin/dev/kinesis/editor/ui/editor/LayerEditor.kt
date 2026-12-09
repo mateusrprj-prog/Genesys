@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.ArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.FirstPage
+import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.LastPage
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LinkOff
@@ -128,7 +129,7 @@ import kotlin.math.roundToInt
 import dev.kinesis.core.math.Color as KColor
 
 /** Pages of the layer editor: a grid of categories, each opening its own page. */
-enum class EditPage { HOME, PROPS, COLOR, BORDER, BLEND, MOVE, SHAPE, TEXT, CONTENT, EFFECTS, MASK, TRANSITION, LAYER }
+enum class EditPage { HOME, PROPS, COLOR, BORDER, BLEND, MOVE, SHAPE, TEXT, CONTENT, EFFECTS, MASK, TRANSITION, LAYER, PUPPET }
 
 private val TileShape = RoundedCornerShape(10.dp)
 
@@ -138,6 +139,7 @@ private fun pageOf(focus: String?, layer: Layer): EditPage = when (focus) {
     "masks", "matte" -> EditPage.BLEND
     "transitions" -> EditPage.BLEND
     "animators", "content" -> if (layer.type == LayerType.TEXT) EditPage.TEXT else if (layer.type == LayerType.SHAPE) EditPage.SHAPE else EditPage.CONTENT
+    "puppet" -> EditPage.PUPPET
     "layer" -> EditPage.BLEND
     else -> EditPage.HOME
 }
@@ -218,6 +220,7 @@ fun LayerEditor(
             EditPage.MASK -> SubPage(vm, layer, local, null, onEditCurve, back) { ScrollPage { MasksBlock(vm, layer, local, onEditCurve); MatteBlock(vm, project, layer) } }
             EditPage.TRANSITION -> SubPage(vm, layer, local, null, onEditCurve, back) { ScrollPage { TransitionsBlock(vm, layer) } }
             EditPage.LAYER -> SubPage(vm, layer, local, null, onEditCurve, back) { ScrollPage { LayerHeader(vm, layer); LayerSettings(vm, project, layer) } }
+            EditPage.PUPPET -> SubPage(vm, layer, local, null, onEditCurve, back) { PuppetPage(vm, project, layer, local) }
         }
     }
 }
@@ -236,6 +239,8 @@ private fun tilesFor(layer: Layer): List<Tile> = buildList {
         else -> add(Tile(Lucide.Component, R.string.le_content, EditPage.CONTENT))
     }
     if (layer.type.isVisual) add(Tile(Lucide.Sparkles, R.string.effects, EditPage.EFFECTS))
+    // Puppet / mesh warp: deform the layer with pins and a warp grid (2D layers only).
+    if (layer.type.is2DVisual) add(Tile(Icons.Filled.GridOn, R.string.le_puppet, EditPage.PUPPET))
     // Opacity, blending, masks, transitions and the layer's settings share one page.
     add(Tile(Lucide.Layers, R.string.le_opacity_more, EditPage.BLEND))
 }

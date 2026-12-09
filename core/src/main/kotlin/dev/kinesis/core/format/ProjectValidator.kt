@@ -151,16 +151,15 @@ object ProjectValidator {
                 if (!contentOk) err("layer.missingContent", p, "a '$key' layer needs a \"$key\" object")
                 if (layer.type != LayerType.GROUP && layer.layers.isNotEmpty()) err("layer.children", "$p.layers", "only group layers can have child layers")
 
-                // Parent
+                // Parent: any dimension may parent any other (a 2D layer under a 3D parent is evaluated in 3D
+                // space and projected by the camera, like in After Effects) and a camera can be a parent; only
+                // lights and audio layers cannot, because they have no transform to inherit.
                 layer.parent?.let { parentId ->
                     val parent = siblings[parentId]
                     when {
                         parentId == layer.id -> err("layer.parentSelf", "$p.parent", "a layer cannot be its own parent")
                         parent == null -> err("layer.parentMissing", "$p.parent", "parent '$parentId' must be a layer in the same group")
-                        layer.is3DLayer != parent.is3DLayer ->
-                            err("layer.parentKind", "$p.parent", "2D layers can only be parented to 2D layers and 3D layers to 3D layers")
-                        parent.type == LayerType.CAMERA || parent.type == LayerType.LIGHT ->
-                            err("layer.parentKind", "$p.parent", "cameras and lights cannot be parents")
+                        parent.type == LayerType.LIGHT -> err("layer.parentKind", "$p.parent", "lights cannot be parents")
                         parent.type == LayerType.AUDIO -> err("layer.parentKind", "$p.parent", "audio layers cannot be parents")
                     }
                 }

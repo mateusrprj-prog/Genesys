@@ -74,6 +74,8 @@ data class Layer(
     /** Transform of 3D layers (object3d, model3d). */
     val transform3d: Transform3D = Transform3D(),
     val effects: List<Effect> = emptyList(),
+    /** Puppet / mesh warp da camada 2D (pins + grade); ausente = sem deformação. */
+    val puppet: Puppet? = null,
     val masks: List<Mask> = emptyList(),
     val matte: Matte? = null,
     val transitionIn: Transition? = null,

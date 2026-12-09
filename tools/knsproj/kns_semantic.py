@@ -290,10 +290,8 @@ def validate(project, available_files=None):
                     err("layer.parentSelf", f"{p}.parent", "a layer cannot be its own parent")
                 elif parent is None:
                     err("layer.parentMissing", f"{p}.parent", f"parent '{parent_id}' must be a layer in the same group")
-                elif is_3d_layer(layer) != is_3d_layer(parent):
-                    err("layer.parentKind", f"{p}.parent", "2D layers can only be parented to 2D layers and 3D layers to 3D layers")
-                elif parent.get("type") in ("camera", "light"):
-                    err("layer.parentKind", f"{p}.parent", "cameras and lights cannot be parents")
+                elif parent.get("type") == "light":
+                    err("layer.parentKind", f"{p}.parent", "lights cannot be parents")
                 elif parent.get("type") == "audio":
                     err("layer.parentKind", f"{p}.parent", "audio layers cannot be parents")
 

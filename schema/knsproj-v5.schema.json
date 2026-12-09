@@ -4281,7 +4281,7 @@
       "additionalProperties": false
     },
     "nullContent": {
-      "description": "Content of a null layer. A null layer draws nothing; other layers of the same dimension can use it as parent. 2D nulls use `transform`, 3D nulls (`threeD`: true) use `transform3d`.",
+      "description": "Content of a null layer. A null layer draws nothing; other layers can use it as parent, in either dimension (a 2D layer under a 3D null is evaluated in 3D space and projected by the camera). 2D nulls use `transform`, 3D nulls (`threeD`: true) use `transform3d`.",
       "type": "object",
       "properties": {
         "threeD": {

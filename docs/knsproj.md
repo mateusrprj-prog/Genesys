@@ -1,10 +1,10 @@
-# Formato `.knsproj` — versão 12
+# Formato `.knsproj` — versão 13
 
 O `.knsproj` é o formato de projeto aberto do Kinesis Editor. Ele guarda uma composição completa — camadas,
 keyframes, curvas, efeitos, objetos 3D, materiais, hierarquias e as mídias usadas — em um único arquivo que
 pode ser criado, lido e validado por qualquer ferramenta, sem depender do aplicativo nem de serviços online.
 
-- **Schema oficial:** [`schema/knsproj-v12.schema.json`](../schema/knsproj-v12.schema.json) (JSON Schema draft 2020-12);
+- **Schema oficial:** [`schema/knsproj-v13.schema.json`](../schema/knsproj-v13.schema.json) (JSON Schema draft 2020-12);
   os das versões 1 a 5 continuam em [`schema/`](../schema)
 - **Validador de referência:** `python3 tools/knsproj validate <projeto>` (só biblioteca padrão do Python)
 - **Implementação de referência:** módulo [`core`](../core) (Kotlin), usado pelo app Android
@@ -196,6 +196,7 @@ Campos comuns a todas as camadas:
 | `transform` | identidade | transformação 2D (camadas 2D e grupos) |
 | `transform3d` | identidade | transformação 3D (`object3d`, `model3d` e `null` com `threeD`) |
 | `effects` | `[]` | efeitos aplicados em ordem |
+| `puppet` | — | Puppet / mesh warp: pins e grade de deformação (seção 5.14; só camadas 2D) |
 | `masks` | `[]` | até 4 máscaras (camadas 2D) |
 | `matte` | — | track matte |
 | `transitionIn` / `transitionOut` | — | transições de entrada/saída |
@@ -446,8 +447,10 @@ Camada **nula** (null object): não desenha nada, só carrega uma transformaçã
 ```
 
 - `null.threeD` (padrão `false`): nulo 2D usa `transform` (sem `opacity`, que não tem efeito); nulo 3D usa `transform3d`.
-- Um nulo 2D pode ser pai de camadas 2D, grupos e outros nulos 2D; um nulo 3D, de `object3d`, `model3d`, **câmeras**,
-  **luzes** e outros nulos 3D (uma câmera presa a um nulo faz órbitas, travellings e *rigs*).
+- Um nulo pode ser pai de qualquer camada: um nulo 2D, de camadas 2D, grupos e outros nulos 2D; um nulo 3D, de
+  `object3d`, `model3d`, **câmeras**, **luzes** e outros nulos 3D (uma câmera presa a um nulo faz órbitas, travellings
+  e *rigs*). E o vínculo cruza dimensões: uma camada 2D com pai 3D é avaliada no espaço 3D e projetada pela câmera
+  (como no After Effects), e uma camada 3D com pai 2D herda o transform 2D do pai no plano z = 0.
 - No editor o nulo aparece como um quadrado (2D) ou cubo (3D) de contorno, selecionável e arrastável, que não sai no
   vídeo exportado. Efeitos, máscaras e mattes não se aplicam a ele.
 - Substitui o `object3d` com `primitive: "empty"` como pivô (que continua válido).
@@ -460,6 +463,13 @@ para que ela **não mude de lugar na tela** naquele instante (2D e 3D; câmeras 
 recalculados). Propriedades animadas mantêm os keyframes, deslocados pela diferença naquele instante — a camada só fica
 exatamente no lugar no instante em que o pai foi definido e, daí em diante, acompanha o pai. Quem escreve o
 `project.json` à mão define `position` já relativo ao pai.
+
+O vínculo cruza dimensões: uma camada 2D com pai 3D (nulo 3D, objeto 3D ou **câmera**) passa a ser avaliada no
+espaço 3D e projetada pela câmera ativa — herda posição, rotação e escala do pai, e fica grudada na visão quando o
+pai é a câmera. Uma camada 3D com pai 2D herda o transform 2D do pai (posição, rotação e escala no plano z = 0).
+Luzes e áudio não podem ser pais. Ao trocar ou remover o pai a camada continua no lugar na tela naquele instante,
+também no vínculo cruzado; com o pai 3D virado em X/Y a projeção é linearizada no pivô da camada, então o
+"não mover" é exato para a posição e a orientação linearizada.
 
 ### 5.12 Composição 2D/3D
 
@@ -479,6 +489,44 @@ e composta como uma imagem.
   lisos. Sem `asset`, é usado o estúdio procedural padrão.
 - `intensity` (0–10, padrão 1) multiplica a luz do ambiente; `rotation` (graus) gira o panorama em torno do eixo vertical.
 - O panorama não é desenhado como fundo: para vê-lo atrás da cena, use uma camada de imagem.
+
+### 5.14 Puppet / mesh warp (`puppet`)
+
+Deforma uma camada 2D (imagem, vídeo, texto ou forma) com **pins** e uma **grade**, no estilo do Puppet Tool
+do After Effects. A deformação acontece no espaço local da camada, antes da transformação dela, e vale para o
+preview e para a exportação (o mesmo código desenha os dois).
+
+```json
+"puppet": {
+  "cols": 4, "rows": 4,
+  "pins": [
+    { "id": "pin1", "x": 0, "y": -120, "offset": [40, 30], "radius": 300 },
+    { "id": "pin2", "x": 120, "y": 100, "kind": "stiffness" }
+  ],
+  "grid": [[0, 0], [5, 0]]
+}
+```
+
+| Campo | Padrão | Descrição |
+|---|---|---|
+| `enabled` | `true` | `false` desliga a deformação sem apagar pins nem grade |
+| `cols` / `rows` | `4` / `4` | células da grade (1–16); ou seja, (cols+1)×(rows+1) pontos de controle |
+| `pins` | `[]` | pins da camada (ver abaixo) |
+| `grid` | `[]` | deslocamento animável de cada ponto de controle, em ordem das linhas (de cima para baixo); o que falta vale `[0, 0]` |
+
+**Pin** (`pins[]`): `id` (obrigatório), `x`/`y` (posição de repouso em pixels locais, obrigatórios),
+`offset` (deslocamento animável `[x, y]` a partir do repouso), `radius` (raio de influência em pixels locais;
+padrão: um quarto do maior lado da camada) e `kind`: `deform` (padrão — arrastar o pin deforma a região ao
+redor) ou `stiffness` (o pin ancora a região: ele nunca se move e segura a deformação por perto).
+
+**Como a deformação é calculada:** cada vértice da malha soma o deslocamento do seu ponto de controle da grade
+com o deslocamento dos pins: `Σ w·deslocamento / max(1, Σ w)`, onde o peso de um pin é `(1 − (d/r)²)²` (1 no
+pin, 0 no limite do raio, suave nos dois extremos). O piso 1 no divisor é o que dá a queda suave: um pin sozinho
+move o vértice sob ele pelo deslocamento inteiro, e cada vez menos até zero no limite do raio; dois pins que
+concordam não somam o deslocamento em dobro. Um pin de rigidez pesa 12× mais e tem deslocamento zero, então
+perto dele a deformação tende a zero. A textura é mapeada na malha deformada, então máscaras, transições e
+efeitos continuam valendo sobre a imagem deformada. Sem nenhum deslocamento (pins parados e grade zerada), a
+camada desenha pelo caminho rápido de sempre, sem deformação.
 
 ## 6. Assets
 
@@ -1126,7 +1174,7 @@ faz a média (no preview usa no máximo 3 amostras durante a reprodução).
 
 Um projeto é válido quando:
 
-1. `project.json` respeita o [schema](../schema/knsproj-v12.schema.json) da sua versão (o schema rejeita campos desconhecidos para
+1. `project.json` respeita o [schema](../schema/knsproj-v13.schema.json) da sua versão (o schema rejeita campos desconhecidos para
    pegar erros de digitação);
 2. passa nas regras semânticas abaixo (códigos estáveis, iguais no app e na CLI):
 
@@ -1135,7 +1183,7 @@ Um projeto é válido quando:
 | `layer.duplicateId` / `asset.duplicateId` | ids únicos |
 | `asset.path` / `asset.missingFile` | caminho seguro em `assets/` / arquivo presente no contêiner |
 | `layer.missingContent` | objeto de conteúdo do tipo presente |
-| `layer.parentMissing` / `layer.parentSelf` / `layer.parentCycle` / `layer.parentKind` | parent é irmão, sem ciclos, 2D↔2D e 3D↔3D (um `null` é 3D quando `null.threeD`), nunca câmera/luz/áudio |
+| `layer.parentMissing` / `layer.parentSelf` / `layer.parentCycle` / `layer.parentKind` | parent é irmão, sem ciclos, qualquer dimensão e câmera como pai (um `null` é 3D quando `null.threeD`), nunca luz/áudio |
 | `layer.matteMissing` / `layer.matteSelf` / `layer.matteCycle` / `layer.matteKind` | matte é irmão visual, sem ciclos, aplicado a camada 2D |
 | `layer.missingAsset` / `layer.assetType` | asset existe e é do tipo certo |
 | `keyframe.order` | tempos estritamente crescentes |
@@ -1172,6 +1220,7 @@ Erros da versão 6 e 7: `text3d.range` (`fontSize`, `depth`, `bevel`, `lineHeigh
   **v10** → efeitos de estilo e glitch retrô: `eightBit`, `pixDither`, `pixelEncoder`, `kernel`, `signalAnalog`, `glitchify` e `dissolveShake` (seção 7; só efeitos novos, documentos v9 abrem sem mudança).
   **v11** → o efeito `copyBackground` (Copiar fundo, seção 7; só um efeito novo, documentos v10 abrem sem mudança).
   **v12** → a receita do recorte (`video.roto`) passa a se chamar `video.cutout` (seção 5.4). A migração move a chave, então os recortes de projetos v11 continuam editáveis; o leitor ainda aceita `roto`.
+  **v13** → `puppet` nas camadas 2D: Puppet / mesh warp com pins (deformação e rigidez) e grade de pontos de controle, todos com deslocamento animável (seção 5.14; só um campo novo, documentos v12 abrem sem mudança).
   A CLI converte com `python3 tools/knsproj migrate <pasta>`.
 - Valores iguais ao padrão podem ser omitidos; `format`, `formatVersion`, `meta`, `composition`, `layers` e, em cada
   camada, `id`, `type`, `name`, `start` e `duration` são sempre escritos pelo app.

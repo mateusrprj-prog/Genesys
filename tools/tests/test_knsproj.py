@@ -289,9 +289,11 @@ class NullAndCameraTests(unittest.TestCase):
         self.assertEqual([], self.codes([shape, n2]))
         self.assertEqual([], self.codes([cube, n3]))
         self.assertEqual([], self.codes([cam, n3]))
-        self.assertEqual(["layer.parentKind"], self.codes([shape, n3]))
-        self.assertEqual(["layer.parentKind"], self.codes([cube, n2]))
-        self.assertEqual(["layer.parentKind"], self.codes([{"id": "x", "type": "object3d", "object3d": {}, "parent": "cam"}, {"id": "cam", "type": "camera", "camera": {}}]))
+        # Cross-dimension links are valid now, and cameras can be parents.
+        self.assertEqual([], self.codes([shape, n3]))
+        self.assertEqual([], self.codes([cube, n2]))
+        self.assertEqual([], self.codes([{"id": "x", "type": "object3d", "object3d": {}, "parent": "cam"}, {"id": "cam", "type": "camera", "camera": {}}]))
+        self.assertEqual(["layer.parentKind"], self.codes([{"id": "x", "type": "shape", "shape": {}, "parent": "lamp"}, {"id": "lamp", "type": "light", "light": {}}]))
 
     def test_camera_rotation_and_aim_are_valid_and_checked(self):
         cam = {"id": "cam", "type": "camera", "camera": {"aim": "rotation", "position": [0, 0, -2000], "rotation": [0, 20, 0]}}
@@ -497,7 +499,30 @@ class FormatV12Tests(unittest.TestCase):
         self.assertEqual({"source": "s", "duration": 1}, video["cutout"])
 
     def test_current_version_is_12(self):
-        self.assertEqual(12, cli.FORMAT_VERSION)
+        self.assertTrue(cli.FORMAT_VERSION >= 12)
+
+
+class FormatV13Tests(unittest.TestCase):
+    """Format v13: a 2D layer may carry `puppet` (Puppet / mesh warp: pins + warp grid)."""
+
+    def test_version_12_doc_migrates_unchanged(self):
+        doc = minimal(formatVersion=12)
+        doc["layers"] = [{"id": "i", "type": "image", "image": {"asset": "a"}}]
+        migrated = kns_migrate.migrate(doc, 13)
+        self.assertEqual(13, migrated["formatVersion"])
+        self.assertEqual(doc["layers"], migrated["layers"])
+
+    def test_puppet_is_schema_valid(self):
+        doc = minimal(formatVersion=13)
+        doc["layers"] = [{"id": "i", "type": "image", "image": {"asset": "a"},
+                          "puppet": {"cols": 4, "rows": 4,
+                                     "pins": [{"id": "pin1", "x": 0, "y": -100, "offset": [30, 20], "radius": 300},
+                                              {"id": "pin2", "x": 100, "y": 100, "kind": "stiffness"}],
+                                     "grid": [[0, 0], [5, 0]]}}]
+        self.assertEqual([], self.validator.validate(doc) if hasattr(self, "validator") else kns_schema.Validator(cli.load_schema(13)).validate(doc))
+
+    def test_current_version_is_13(self):
+        self.assertEqual(13, cli.FORMAT_VERSION)
 
 
 class ExampleTests(unittest.TestCase):

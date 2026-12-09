@@ -26,6 +26,7 @@ import dev.kinesis.core.model.Mask
 import dev.kinesis.core.model.MatteMode
 import dev.kinesis.core.model.Material
 import dev.kinesis.core.model.Primitive
+import dev.kinesis.core.model.resolve
 import dev.kinesis.core.model.ShapeContent
 import dev.kinesis.core.model.TextContent
 import dev.kinesis.core.model.Text3D
@@ -64,7 +65,6 @@ object SceneEvaluator {
         /** Top level only: the camera's effect on 2D layers (3D layers already go through the camera). */
         view2D: Affine2D = Affine2D.IDENTITY,
     ): List<RenderNode> {
-        fun matrixFor(l: Layer) = if (l.type.isRendered3D || l.is3DLayer) containerMatrix else view2D * containerMatrix
         val byId = layers.associateBy { it.id }
         // Layers used as track mattes are hidden; they are only drawn into the matte.
         val matteSources = layers.mapNotNullTo(HashSet()) { l -> l.matte?.layer?.takeIf { l.visible } }
@@ -77,7 +77,7 @@ object SceneEvaluator {
                 val source = byId[m.layer]
                 val inverted = m.mode == MatteMode.ALPHA_INVERTED || m.mode == MatteMode.LUMA_INVERTED
                 val node = if (source != null && containerTime >= source.start && containerTime < source.end) {
-                    evaluateLayer(source, byId, containerTime, matrixFor(source), camera, comp, null)
+                    evaluateLayer(source, byId, containerTime, containerMatrix, camera, comp, null, view2D)
                 } else {
                     null
                 }
@@ -85,7 +85,7 @@ object SceneEvaluator {
                 if (node == null && !inverted) continue
                 if (node != null) matte = MatteRef(node, m.mode)
             }
-            evaluateLayer(layer, byId, containerTime, matrixFor(layer), camera, comp, matte)?.let { result += it }
+            evaluateLayer(layer, byId, containerTime, containerMatrix, camera, comp, matte, view2D)?.let { result += it }
         }
         return result
     }
@@ -94,10 +94,13 @@ object SceneEvaluator {
         layer0: Layer,
         siblings: Map<String, Layer>,
         containerTime0: Double,
+        /** Enclosing groups' 2D transform, without the camera's effect on the 2D plane (see [view2D]). */
         containerMatrix: Affine2D,
         camera: CameraState,
         comp: Composition,
         matte: MatteRef?,
+        /** The active camera's effect on the 2D plane (identity inside groups and for cross-parented layers). */
+        view2D: Affine2D = Affine2D.IDENTITY,
     ): RenderNode? {
         val containerTime = posterized(layer0, containerTime0)
         val t = layer0.localTime(containerTime)
@@ -108,7 +111,7 @@ object SceneEvaluator {
             val base = layer.copy(effects = layer.effects.take(index))
             TimeSliceSource(layer.id, Math.round(containerTime * comp.fps).toInt()) { back ->
                 val ct = containerTime - back * comp.frameDuration
-                if (back < 0 || !layer.isActiveAt(ct)) null else evaluateLayer(base, siblings, ct, containerMatrix, camera, comp, null)
+                if (back < 0 || !layer.isActiveAt(ct)) null else evaluateLayer(base, siblings, ct, containerMatrix, camera, comp, null, view2D)
             }
         }) { index, delay, count, decay ->
             // Echo copies: the layer at earlier times, with only the effects placed before the echo.
@@ -116,18 +119,25 @@ object SceneEvaluator {
             (1..count).mapNotNull { k ->
                 val ct = containerTime - k * delay
                 if (!layer.isActiveAt(ct)) return@mapNotNull null
-                evaluateLayer(base, siblings, ct, containerMatrix, camera, comp, null)?.let { EchoSample(it, decay.toDouble().pow(k).toFloat()) }
+                evaluateLayer(base, siblings, ct, containerMatrix, camera, comp, null, view2D)?.let { EchoSample(it, decay.toDouble().pow(k).toFloat()) }
             }
         }
         return when {
-            layer.type == LayerType.NULL -> evaluateNull(layer, siblings, containerTime, containerMatrix)
+            layer.type == LayerType.NULL -> evaluateNull(layer, siblings, containerTime, containerMatrix, camera, comp, view2D)
             layer.type.isRendered3D -> evaluate3D(layer, siblings, containerTime, containerMatrix, camera, transition, ::effects)
             layer.type == LayerType.GROUP -> {
-                val parent = parentMatrix2D(layer, siblings, containerTime)
+                // A group under a 3D parent is projected through the camera like a 2D layer; its children
+                // then live in that projected space, so they must not get the camera's 2D effect again.
+                val cross = isCrossParented(layer, siblings)
+                val parent = if (cross) projectedParentMatrix(layer, siblings, containerTime, camera, comp) ?: return null
+                    else parentMatrix2D(layer, siblings, containerTime)
                 val world = containerMatrix * parent * localMatrix2D(layer, t)
                 val pivot = world.apply(layer.transform.anchor.at(t))
-                val matrix = transition.matrix(pivot) * world
-                val children = evaluateContainer(layer.layers, t, matrix, camera, comp)
+                val transitionMatrix = transition.matrix(pivot)
+                val matrix = transitionMatrix * (if (cross) world else view2D * world)
+                // Children get the group's world with its transition but without the camera's 2D effect:
+                // each 2D child applies view2D itself (pure) or skips it (cross-parented, already projected).
+                val children = evaluateContainer(layer.layers, t, transitionMatrix * world, camera, comp, if (cross) Affine2D.IDENTITY else view2D)
                 GroupNode(
                     layerId = layer.id,
                     matrix = matrix,
@@ -143,8 +153,14 @@ object SceneEvaluator {
             }
             layer.type.is2DVisual -> {
                 val content = content2D(layer, t, siblings, containerTime, comp) ?: return null
-                val parent = parentMatrix2D(layer, siblings, containerTime)
-                val world = containerMatrix * parent * localMatrix2D(layer, t)
+                // A 2D layer under a 3D parent (or the camera) lives in 3D space: its parent space is the
+                // parents' 3D world matrix projected through the camera, so it inherits the parent's
+                // position, rotation and scale like a 3D layer (After Effects behaviour). The camera is
+                // already in the projection, so its 2D effect must not be applied on top of it.
+                val cross = isCrossParented(layer, siblings)
+                val parent = if (cross) projectedParentMatrix(layer, siblings, containerTime, camera, comp) ?: return null
+                    else parentMatrix2D(layer, siblings, containerTime)
+                val world = (if (cross) containerMatrix else view2D * containerMatrix) * parent * localMatrix2D(layer, t)
                 val pivot = world.apply(layer.transform.anchor.at(t))
                 val matrix = transition.matrix(pivot) * world
                 Node2D(
@@ -160,6 +176,8 @@ object SceneEvaluator {
                     matte = matte,
                     wipe = transition.wipe,
                     content = content,
+                    // Puppet / mesh warp: só deforma quando há deslocamento (resolve devolve null senão).
+                    puppet = layer.puppet?.resolve(t),
                 )
             }
             else -> null
@@ -176,7 +194,7 @@ object SceneEvaluator {
         effects: (Affine2D) -> List<ResolvedEffect>,
     ): RenderNode? {
         val t = layer.localTime(containerTime)
-        val world = parentMatrix3D(layer, siblings, containerTime) * localMatrix3D(layer, t)
+        val world = parentMatrix3D(layer, siblings, containerTime, comp) * localMatrix3D(layer, t)
         val (primitive, assetId, size, material) = when (layer.type) {
             LayerType.OBJECT3D -> {
                 val o = layer.object3d ?: return null
@@ -212,12 +230,25 @@ object SceneEvaluator {
     }
 
     /** Null objects draw nothing; the node only tells editors where the layer's transform is. */
-    private fun evaluateNull(layer: Layer, siblings: Map<String, Layer>, containerTime: Double, containerMatrix: Affine2D): NullNode {
+    private fun evaluateNull(
+        layer: Layer,
+        siblings: Map<String, Layer>,
+        containerTime: Double,
+        containerMatrix: Affine2D,
+        camera: CameraState,
+        comp: Composition,
+        view2D: Affine2D = Affine2D.IDENTITY,
+    ): NullNode? {
         val t = layer.localTime(containerTime)
         return if (layer.is3DLayer) {
-            NullNode(layer.id, true, Affine2D.IDENTITY, parentMatrix3D(layer, siblings, containerTime) * localMatrix3D(layer, t), containerMatrix)
+            NullNode(layer.id, true, Affine2D.IDENTITY, parentMatrix3D(layer, siblings, containerTime, comp) * localMatrix3D(layer, t), containerMatrix)
         } else {
-            NullNode(layer.id, false, containerMatrix * parentMatrix2D(layer, siblings, containerTime) * localMatrix2D(layer, t), Mat4.identity(), Affine2D.IDENTITY)
+            // A 2D null under a 3D parent is projected through the camera like any 2D layer.
+            val cross = isCrossParented(layer, siblings)
+            val parent = if (cross) projectedParentMatrix(layer, siblings, containerTime, camera, comp) ?: return null
+                else parentMatrix2D(layer, siblings, containerTime)
+            val matrix = (if (cross) containerMatrix else view2D * containerMatrix) * parent * localMatrix2D(layer, t)
+            NullNode(layer.id, false, matrix, Mat4.identity(), Affine2D.IDENTITY)
         }
     }
 
@@ -248,13 +279,80 @@ object SceneEvaluator {
         return m
     }
 
-    fun parentMatrix3D(layer: Layer, siblings: Map<String, Layer>, containerTime: Double): Mat4 {
+    /**
+     * Product of the parents' local matrices (outermost first), crossing 2D/3D boundaries: a 2D parent contributes
+     * its 2D transform embedded in the z = 0 plane, a camera parent its own world matrix, a 3D parent its 3D
+     * transform. Parents are evaluated at their own local time. For a purely 3D chain this is exactly the old
+     * result; for a mixed chain it is the parent space the child is evaluated in (projected to 2D for 2D children).
+     */
+    fun parentMatrix3D(layer: Layer, siblings: Map<String, Layer>, containerTime: Double, comp: Composition): Mat4 {
         var m = Mat4.identity()
-        for (p in parentChain(layer, siblings)) {
-            if (!p.hasTransform3D) break
-            m = localMatrix3D(resolved(p, siblings, containerTime), p.localTime(containerTime)) * m
+        for (p in parentChain(layer, siblings).asReversed()) {
+            val pl = resolved(p, siblings, containerTime)
+            val lt = p.localTime(containerTime)
+            m = when {
+                p.hasTransform3D -> m * localMatrix3D(pl, lt)
+                p.hasTransform2D -> m * localMatrix2D(pl, lt).toMat4()
+                p.type == LayerType.CAMERA -> m * localMatrixCamera(pl, lt, comp)
+                else -> break
+            }
         }
         return m
+    }
+
+    /**
+     * A camera's own local matrix (position + orientation): how a child of the camera is placed in the world.
+     * It is the inverse of the camera's view matrix, so it matches [evaluateCamera] for a camera with no parent.
+     */
+    fun localMatrixCamera(layer: Layer, t: Double, comp: Composition): Mat4 {
+        val cam = layer.camera ?: return Mat4.identity()
+        val fov = cam.fov.at(t).clamp(1f, 170f)
+        val pos = cam.position?.at(t) ?: Vec3(0f, 0f, -defaultCameraDistance(comp.height, fov))
+        val view = if (cam.aim == CameraAim.ROTATION) {
+            val r = Mat4.rotationXYZ(cam.rotation.at(t))
+            Mat4.lookAt(pos, pos + r.transformVector(Vec3(0f, 0f, 1f)), r.transformVector(Vec3(0f, -1f, 0f)))
+        } else {
+            Mat4.lookAt(pos, cam.target.at(t), Vec3(0f, -1f, 0f))
+        }
+        return view.inverse() ?: Mat4.translation(pos)
+    }
+
+    /** True when the layer's parent chain includes a 3D (or camera) parent: the layer is evaluated in 3D space. */
+    fun isCrossParented(layer: Layer, siblings: Map<String, Layer>): Boolean =
+        parentChain(layer, siblings).any { it.hasTransform3D || it.type == LayerType.CAMERA }
+
+    /**
+     * The parent space of a 2D layer whose chain goes through 3D, as a 2D transform in composition pixels: the
+     * parents' 3D world matrix projected through the camera (linearised at the parent origin, like [cameraView2D]).
+     * Null when the parent plane is behind the camera.
+     *
+     * A 2D layer has no z, so parented straight to a camera it would sit on the camera itself and vanish. Its
+     * plane is therefore the plane the camera looks at, at the target distance, so it stays glued to the view
+     * (and does not jump when linked to a camera that looks at the composition centre).
+     */
+    fun projectedParentMatrix(
+        layer: Layer,
+        siblings: Map<String, Layer>,
+        containerTime: Double,
+        camera: CameraState,
+        comp: Composition,
+    ): Affine2D? {
+        var world = parentMatrix3D(layer, siblings, containerTime, comp)
+        val direct = layer.parent?.let { siblings[it] }
+        if (direct?.type == LayerType.CAMERA) {
+            val cam = resolved(direct, siblings, containerTime).camera ?: return null
+            val t = direct.localTime(containerTime)
+            val fov = cam.fov.at(t).clamp(1f, 170f)
+            val pos = cam.position?.at(t) ?: Vec3(0f, 0f, -defaultCameraDistance(comp.height, fov))
+            val dist = if (cam.aim == CameraAim.ROTATION) defaultCameraDistance(comp.height, fov)
+                else (cam.target.at(t) - pos).length()
+            world *= Mat4.translation(0f, 0f, -dist.coerceAtLeast(1f))
+        }
+        val k = comp.height / 4f
+        val p0 = camera.project(world.transformPoint(Vec3.ZERO)) ?: return null
+        val px = camera.project(world.transformPoint(Vec3(k, 0f, 0f))) ?: return null
+        val py = camera.project(world.transformPoint(Vec3(0f, k, 0f))) ?: return null
+        return Affine2D(a = (px.x - p0.x) / k, b = (px.y - p0.y) / k, c = (py.x - p0.x) / k, d = (py.y - p0.y) / k, tx = p0.x, ty = p0.y)
     }
 
     /** [layer] with its expressions evaluated at [containerTime] (unchanged outside an evaluation or without expressions). */
@@ -435,7 +533,7 @@ object SceneEvaluator {
             affects2D = cam.affects2D
             val t = layer.localTime(containerTime)
             fov = cam.fov.at(t).clamp(1f, 170f)
-            val parent = parentMatrix3D(layer, siblings, containerTime)
+            val parent = parentMatrix3D(layer, siblings, containerTime, comp)
             position = parent.transformPoint(cam.position?.at(t) ?: Vec3(0f, 0f, -defaultCameraDistance(comp.height, fov)))
             if (cam.aim == CameraAim.ROTATION) {
                 // The camera's own axes: +z forward, +y down, turned by `rotation` and then by the parent's transform.
@@ -495,7 +593,7 @@ object SceneEvaluator {
             val t = layer.localTime(containerTime)
             val c = light.color.at(t)
             val intensity = light.intensity.at(t).coerceAtLeast(0f)
-            val parent = parentMatrix3D(layer, siblings, containerTime)
+            val parent = parentMatrix3D(layer, siblings, containerTime, project.composition)
             if (light.kind == LightKind.AMBIENT) {
                 val lin = c.toLinear()
                 ar += lin.r * intensity; ag += lin.g * intensity; ab += lin.b * intensity
@@ -528,8 +626,13 @@ object SceneEvaluator {
 
     // ------------------------------------------------------------------ queries for editors
 
-    /** Matrix mapping a 2D layer's parent space (where its `position` lives) to composition pixels. */
-    fun parentSpace2D(project: KnsProject, layerId: String, time: Double): Affine2D? {
+    /**
+     * Matrix mapping a 2D layer's parent space (where its `position` lives) to composition pixels. With [camera]
+     * (the active camera at [time]) the parent space of a cross-parented layer — one whose chain goes through 3D —
+     * is the projected 3D parent space, so the same matrix the renderer uses; without it, 3D parents are ignored
+     * exactly like before.
+     */
+    fun parentSpace2D(project: KnsProject, layerId: String, time: Double, camera: CameraState? = null): Affine2D? {
         var containerMatrix = Affine2D.IDENTITY
         var containerTime = time
         var layers = project.layers
@@ -537,7 +640,11 @@ object SceneEvaluator {
         for ((i, id) in path.withIndex()) {
             val byId = layers.associateBy { it.id }
             val layer = byId[id] ?: return null
-            val parent = parentMatrix2D(layer, byId, containerTime)
+            val parent = if (camera != null && isCrossParented(layer, byId)) {
+                projectedParentMatrix(layer, byId, containerTime, camera, project.composition) ?: return null
+            } else {
+                parentMatrix2D(layer, byId, containerTime)
+            }
             if (i == path.lastIndex) return containerMatrix * parent
             containerMatrix = containerMatrix * parent * localMatrix2D(layer, layer.localTime(containerTime))
             containerTime = layer.localTime(containerTime)
@@ -552,6 +659,6 @@ object SceneEvaluator {
         val siblings = dev.kinesis.core.model.LayerTree.container(project, loc.containerId)
         val layer = siblings.firstOrNull { it.id == layerId } ?: return null
         val containerTime = time - dev.kinesis.core.model.LayerTree.containerOffset(project, layerId)
-        return parentMatrix3D(layer, siblings.associateBy { it.id }, containerTime)
+        return parentMatrix3D(layer, siblings.associateBy { it.id }, containerTime, project.composition)
     }
 }

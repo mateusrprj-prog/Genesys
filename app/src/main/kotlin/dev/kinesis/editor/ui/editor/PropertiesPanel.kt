@@ -176,6 +176,7 @@ fun propertyItemKeys(layer: Layer): List<String> = buildList {
         add("section:${section.id}")
     }
     if (layer.type.isVisual) add("effects")
+    if (layer.type.is2DVisual) add("puppet")
     if (layer.type.is2DVisual) { add("masks"); add("matte") }
     if (layer.type == LayerType.TEXT) add("animators")
     if (layer.type.isVisual) add("transitions")

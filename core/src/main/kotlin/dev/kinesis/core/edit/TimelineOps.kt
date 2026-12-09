@@ -15,6 +15,8 @@ import dev.kinesis.core.model.Transform2D
 import dev.kinesis.core.scene.SceneEvaluator
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
@@ -197,10 +199,14 @@ object TimelineOps {
         group.transform == Transform2D() && group.effects.isEmpty() && group.masks.isEmpty() && group.matte == null &&
             group.transitionIn == null && group.transitionOut == null
 
-    /** Whether [parent] can be the parent of [child]: same dimension, and not a camera, light or audio layer. */
+    /**
+     * Whether [parent] can be the parent of [child]: any dimension may parent any other — a 2D layer under a 3D
+     * parent is evaluated in 3D space and projected by the camera, like in After Effects — and a camera can be a
+     * parent too (the child is glued to the view). Lights and audio layers have no transform to inherit, so they
+     * still cannot be parents.
+     */
     fun canParent(child: Layer, parent: Layer): Boolean =
-        child.id != parent.id && child.is3DLayer == parent.is3DLayer &&
-            parent.type != LayerType.CAMERA && parent.type != LayerType.LIGHT && parent.type != LayerType.AUDIO
+        child.id != parent.id && parent.type != LayerType.LIGHT && parent.type != LayerType.AUDIO
 
     /**
      * Sets (or clears) the parent of a layer **without moving it on screen**: the layer's own transform (or, for
@@ -230,29 +236,49 @@ object TimelineOps {
             if (before == null || after == null) updated
             else LayerTree.update(updated, id) { keepWorld3D(it, after * before, local, project.composition.height) }
         } else {
-            val before = SceneEvaluator.parentSpace2D(project, id, time)
-            val after = SceneEvaluator.parentSpace2D(updated, id, time)?.inverse()
+            // The parent space of a cross-parented 2D layer is the projected 3D space, so the keep-world
+            // comparison needs the active camera; without it 3D parents would be ignored and the layer would jump.
+            val camera = SceneEvaluator.evaluateCamera(project, time)
+            val before = SceneEvaluator.parentSpace2D(project, id, time, camera)
+            val after = SceneEvaluator.parentSpace2D(updated, id, time, camera)?.inverse()
             if (before == null || after == null) updated
-            else LayerTree.update(updated, id) { keepWorld2D(it, after * before, local) }
+            else {
+                // A projected 3D parent can shear the plane (turned in X/Y); keep the shear in the layer's
+                // skew so the layer stays exactly where it was instead of dropping it.
+                val oldCross = SceneEvaluator.isCrossParented(layer, siblings)
+                val newCross = parentId?.let { pid ->
+                    siblings[pid]?.let { p -> p.hasTransform3D || p.type == LayerType.CAMERA || SceneEvaluator.isCrossParented(p, siblings) }
+                } ?: false
+                LayerTree.update(updated, id) { keepWorld2D(it, after * before, local, captureSkew = oldCross || newCross) }
+            }
         }
     }
 
     /** [layer]'s transform after its parent space changed by [delta] (new parent space⁻¹ · old parent space). */
-    private fun keepWorld2D(layer: Layer, delta: Affine2D, local: Double): Layer {
+    private fun keepWorld2D(layer: Layer, delta: Affine2D, local: Double, captureSkew: Boolean = false): Layer {
         if (!layer.hasTransform2D) return layer
         val tr = layer.transform
         val anchor = tr.anchor.at(local)
-        val old = Affine2D.layer(tr.position.at(local), anchor, tr.scale.at(local), tr.rotation.at(local))
+        val old = if (captureSkew) Affine2D.layer(tr.position.at(local), anchor, tr.scale.at(local), tr.rotation.at(local), tr.skew.at(local))
+            else Affine2D.layer(tr.position.at(local), anchor, tr.scale.at(local), tr.rotation.at(local))
         val m = delta * old * Affine2D.translate(anchor)
         val sx = sqrt(m.a * m.a + m.b * m.b).coerceAtLeast(1e-6f)
         val det = m.a * m.d - m.b * m.c
         val scale = Vec2(sx, det / sx)
         val rotation = Math.toDegrees(atan2(m.b, m.a).toDouble()).toFloat()
+        val skew = if (captureSkew) {
+            // Decompose the linear part as R(rotation) · Shear(skewX) · S(scale): with the rotation taken from
+            // the first column, the shear is the off-diagonal of R(-rotation) · m divided by the y scale.
+            val theta = atan2(m.b.toDouble(), m.a.toDouble())
+            val b01 = cos(theta).toFloat() * m.c + sin(theta).toFloat() * m.d
+            Vec2(Math.toDegrees(atan2(b01.toDouble(), scale.y.toDouble())).toFloat(), 0f)
+        } else tr.skew.at(local)
         return layer.copy(
             transform = tr.copy(
                 position = tr.position.shifted(tr.position.at(local), Vec2(m.tx, m.ty)),
                 rotation = tr.rotation.shifted(tr.rotation.at(local), rotation),
                 scale = tr.scale.scaled(tr.scale.at(local), scale),
+                skew = tr.skew.shifted(tr.skew.at(local), skew),
             ),
         )
     }
