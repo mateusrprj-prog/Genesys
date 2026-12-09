@@ -5,6 +5,7 @@ import dev.kinesis.core.anim.Easing
 import dev.kinesis.core.anim.Interpolators
 import dev.kinesis.core.anim.KeyframeOps
 import dev.kinesis.core.anim.anim
+import dev.kinesis.core.anim.at
 import dev.kinesis.core.math.Vec2
 import dev.kinesis.core.model.Layer
 import dev.kinesis.core.model.Puppet
