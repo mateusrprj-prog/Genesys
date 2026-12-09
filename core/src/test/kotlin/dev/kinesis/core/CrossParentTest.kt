@@ -177,8 +177,23 @@ class CrossParentTest {
 
     @Test
     fun parentingA3DLayerToA2DNullDoesNotMoveIt() {
-        val nul = nul2("n", Transform2D(position = anim(Vec2(200f, 100f)), rotation = anim(45f), scale = anim(Vec2(2f, 2f))))
-        val c = cube("c", transform = Transform3D(position = anim(Vec3(-50f, 80f, 10f)), rotation = anim(Vec3(5f, 15f, 25f))))
+        // Keep-world is exact when the combined matrix has no shear (Transform3D is T · R · S and cannot
+        // hold one). A 2D parent's scale embeds as (sx, sy, 1) in 3D, so a scaled 2D parent under a child
+        // rotated in X/Y shears the matrix; both exactly-solvable halves are covered here, and the
+        // shearing case is covered by parentingA3DLayerToScaled2DNullKeepsItsOrigin below.
+        // Scaled parent + Z-only rotation: no shear, exact.
+        assertKeepWorld3D(
+            nul2("n", Transform2D(position = anim(Vec2(200f, 100f)), rotation = anim(45f), scale = anim(Vec2(2f, 2f)))),
+            cube("c", transform = Transform3D(position = anim(Vec3(-50f, 80f, 10f)), rotation = anim(Vec3(0f, 0f, 25f)))),
+        )
+        // Unscaled parent + full 3D rotation: no shear, exact.
+        assertKeepWorld3D(
+            nul2("n", Transform2D(position = anim(Vec2(200f, 100f)), rotation = anim(45f))),
+            cube("c", transform = Transform3D(position = anim(Vec3(-50f, 80f, 10f)), rotation = anim(Vec3(5f, 15f, 25f)))),
+        )
+    }
+
+    private fun assertKeepWorld3D(nul: Layer, c: Layer) {
         val p = project(nul, c)
         val before = node3D(p, "c").model
         val parented = TimelineOps.setParent(p, "c", "n", 0.0)
@@ -187,6 +202,22 @@ class CrossParentTest {
         for (pt in listOf(Vec3.ZERO, Vec3(0.5f, 0f, 0f), Vec3(0f, 0.5f, 0f), Vec3(0f, 0f, 0.5f))) {
             assertVec3(before.transformPoint(pt), after.transformPoint(pt))
         }
+    }
+
+    @Test
+    fun parentingA3DLayerToScaled2DNullKeepsItsOrigin() {
+        // The shearing case: scaled 2D parent + child rotated in X/Y. The shear is dropped by the
+        // T · R · S decomposition, so off-origin points move (best effort, ~34 px at the cube's edge
+        // in this setup); the origin — the layer's position — stays exact, because the translation
+        // is carried over untouched.
+        val nul = nul2("n", Transform2D(position = anim(Vec2(200f, 100f)), rotation = anim(45f), scale = anim(Vec2(2f, 2f))))
+        val c = cube("c", transform = Transform3D(position = anim(Vec3(-50f, 80f, 10f)), rotation = anim(Vec3(5f, 15f, 25f))))
+        val p = project(nul, c)
+        val before = node3D(p, "c").model
+        val parented = TimelineOps.setParent(p, "c", "n", 0.0)
+        assertEquals("n", LayerTree.find(parented, "c")!!.parent)
+        val after = node3D(parented, "c").model
+        assertVec3(before.transformPoint(Vec3.ZERO), after.transformPoint(Vec3.ZERO))
     }
 
     @Test

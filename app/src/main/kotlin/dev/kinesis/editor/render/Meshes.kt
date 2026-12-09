@@ -136,8 +136,8 @@ class PuppetMesh {
     }
 
     fun release() {
-        if (vao != 0) GLES30.glDeleteVertexArrays(1, intArrayOf(vao))
-        if (posVbo != 0 || uvVbo != 0 || ibo != 0) GLES30.glDeleteBuffers(3, intArrayOf(posVbo, uvVbo, ibo))
+        if (vao != 0) GLES30.glDeleteVertexArrays(1, intArrayOf(vao), 0)
+        if (posVbo != 0 || uvVbo != 0 || ibo != 0) GLES30.glDeleteBuffers(3, intArrayOf(posVbo, uvVbo, ibo), 0)
         vao = 0; posVbo = 0; uvVbo = 0; ibo = 0; cols = -1; rows = -1; indexCount = 0
     }
 }
