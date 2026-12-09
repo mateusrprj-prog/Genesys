@@ -262,8 +262,8 @@ fun PuppetOverlay(
                         val hitR = handlePx / viewScale
                         // What the finger grabbed (pins mode: a pin; grid mode: a grid point).
                         val pinHit = if (mode == PuppetEditMode.PINS) {
-                            freshPinNow.withIndex().minByOrNull { (_, (_, p)) -> hypot(p.x - downLocal.x, p.y - downLocal.y) }
-                                ?.takeIf { (_, (_, p)) -> hypot(p.x - downLocal.x, p.y - downLocal.y) <= hitR }
+                            freshPinNow.withIndex().minByOrNull { (_, pair) -> hypot(pair.second.x - downLocal.x, pair.second.y - downLocal.y) }
+                                ?.takeIf { (_, pair) -> hypot(pair.second.x - downLocal.x, pair.second.y - downLocal.y) <= hitR }
                         } else null
                         val gridHit = if (mode == PuppetEditMode.GRID) {
                             freshGridNow.withIndex().minByOrNull { (_, p) -> hypot(p.x - downLocal.x, p.y - downLocal.y) }
