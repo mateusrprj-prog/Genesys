@@ -14,8 +14,8 @@ object KeyframeNav {
     /** Keyframes closer than this (seconds) are the same instant. */
     const val SAME_INSTANT = 1e-3
 
-    /** Every animatable property of [layer], in all sections of the properties panel. */
-    fun allProps(layer: Layer): List<AnimProp<*>> = LayerProps.sections(layer).flatMap { it.props }
+    /** Every animatable property of [layer], in all sections of the properties panel plus the Puppet channels (V9). */
+    fun allProps(layer: Layer): List<AnimProp<*>> = LayerProps.all(layer)
 
     /** Layer-local times of the stops, sorted, one per instant. */
     fun stops(layer: Layer): List<Double> {

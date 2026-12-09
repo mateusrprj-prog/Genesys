@@ -257,6 +257,9 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
     val pickModel = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importMedia(uri, AssetType.MODEL) { p, a -> Factory.model3d(p, vm.time.value, a, a.name ?: layerName(R.string.layer_model3d)) }
     }
+    val pickPsd = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importPsd(uri)
+    }
     val pickFont = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val target = vm.selection.value
         if (uri != null) {
@@ -311,6 +314,7 @@ private fun EditorContent(projectId: String, onClose: () -> Unit) {
             AddAction.IMAGE -> pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             AddAction.VIDEO -> pickVideo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
             AddAction.AUDIO -> pickAudio.launch(arrayOf("audio/*"))
+            AddAction.PSD -> pickPsd.launch(arrayOf("image/vnd.adobe.photoshop", "application/x-photoshop", "application/octet-stream"))
             AddAction.MODEL -> pickModel.launch(arrayOf("model/gltf-binary", "model/gltf+json", "application/octet-stream", "*/*"))
             AddAction.CAMERA -> vm.addLayer(Factory.camera(p, t, context.getString(R.string.layer_camera)))
             AddAction.TEXT3D -> vm.addLayer(Factory.text3d(p, t, context.getString(R.string.default_text), context.getString(R.string.prim_text3d)))

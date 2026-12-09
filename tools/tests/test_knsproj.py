@@ -521,8 +521,8 @@ class FormatV13Tests(unittest.TestCase):
                                      "grid": [[0, 0], [5, 0]]}}]
         self.assertEqual([], self.validator.validate(doc) if hasattr(self, "validator") else kns_schema.Validator(cli.load_schema(13)).validate(doc))
 
-    def test_current_version_is_14(self):
-        self.assertEqual(14, cli.FORMAT_VERSION)
+    def test_current_version_is_15(self):
+        self.assertEqual(15, cli.FORMAT_VERSION)
 
 
 class FormatV14Tests(unittest.TestCase):
@@ -545,6 +545,32 @@ class FormatV14Tests(unittest.TestCase):
                                      "pins": [{"id": "pin1", "x": 200, "y": 0, "boneId": "bone2"}],
                                      "weights": {"bone1": [0.5] * 25}}}]
         self.assertEqual([], self.validator.validate(doc) if hasattr(self, "validator") else kns_schema.Validator(cli.load_schema(14)).validate(doc))
+
+
+class FormatV15Tests(unittest.TestCase):
+    """Format v15: a Puppet may carry morph targets, spring bones and pin overlap control."""
+
+    def test_version_14_doc_migrates_unchanged(self):
+        doc = minimal(formatVersion=14)
+        doc["layers"] = [{"id": "i", "type": "image", "image": {"asset": "a"}}]
+        migrated = kns_migrate.migrate(doc, 15)
+        self.assertEqual(15, migrated["formatVersion"])
+        self.assertEqual(doc["layers"], migrated["layers"])
+
+    def test_morphs_spring_and_overlap_are_schema_valid(self):
+        doc = minimal(formatVersion=15)
+        doc["layers"] = [{"id": "i", "type": "image", "image": {"asset": "a"},
+                          "puppet": {"cols": 4, "rows": 4,
+                                     "pins": [{"id": "pin1", "x": 0, "y": -100, "offset": [30, 20], "radius": 300, "priority": 2, "depth": 50},
+                                              {"id": "pin2", "x": 100, "y": 100, "kind": "stiffness"}],
+                                     "grid": [[0, 0], [5, 0]],
+                                     "bones": [{"id": "bone1", "baseX": 0, "baseY": 0, "angle": 0, "length": 100,
+                                                "spring": {"stiffness": 50, "damping": 8}}],
+                                     "morphs": [{"id": "morph1", "name": "Sorriso",
+                                                 "gridOffsets": [[0, 0]] * 25,
+                                                 "pinOffsets": {"pin1": [30, 20]},
+                                                 "weight": 0.5}]}}]
+        self.assertEqual([], self.validator.validate(doc) if hasattr(self, "validator") else kns_schema.Validator(cli.load_schema(15)).validate(doc))
 
 
 class ExampleTests(unittest.TestCase):

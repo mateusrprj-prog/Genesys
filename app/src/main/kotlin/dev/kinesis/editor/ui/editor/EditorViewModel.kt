@@ -66,6 +66,8 @@ import dev.kinesis.editor.media.AudioExtractor
 import dev.kinesis.core.edit.CaptionSegment
 import dev.kinesis.core.edit.CaptionStyle
 import dev.kinesis.core.nativebridge.NativeCore
+import dev.kinesis.core.psd.PsdFormatException
+import dev.kinesis.editor.data.PsdImporter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -81,6 +83,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -684,6 +687,27 @@ class EditorViewModel(app: Application, val projectId: String) : AndroidViewMode
         updateLayer(layerId) { PuppetOps.clearPinKeyframes(it, pinId, t) }
     }
 
+    /** Removes one keyframe of a pin's displacement (V9: from the keyframe list in the panel). One undo step. */
+    fun puppetRemovePinKeyframe(layerId: String, pinId: String, index: Int) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val t = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layerId) { PuppetOps.removePinKeyframe(it, pinId, index, t) }
+    }
+
+    /** Duplicates one keyframe of a pin's displacement at the playhead (same value and easing). One undo step. */
+    fun puppetDuplicatePinKeyframe(layerId: String, pinId: String, index: Int) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val t = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layerId) { PuppetOps.duplicatePinKeyframe(it, pinId, index, t) }
+    }
+
+    /** Moves one keyframe of a pin's displacement to the playhead. One undo step. */
+    fun puppetMovePinKeyframeToPlayhead(layerId: String, pinId: String, index: Int) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val t = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layerId) { PuppetOps.movePinKeyframe(it, pinId, index, t) }
+    }
+
     /** Resizes the warp grid, keeping the offsets of the points that survive. One undo step. */
     fun puppetSetGridSize(layerId: String, cols: Int, rows: Int) =
         updateLayer(layerId) { PuppetOps.setGridSize(it, cols, rows) }
@@ -789,6 +813,80 @@ class EditorViewModel(app: Application, val projectId: String) : AndroidViewMode
         restPoints: List<Vec2>,
         coalesceKey: String,
     ) = updateLayer(layerId, coalesceKey) { PuppetOps.paintWeight(it, boneId, center, radius, strength, restPoints) }
+
+    // ------------------------------------------------------------------ puppet part 3: morphs, spring bones, overlap (Genesys V9)
+
+    /** Morph target selected in the panel (null = none). */
+    private val _puppetSelectedMorph = MutableStateFlow<String?>(null)
+    val puppetSelectedMorph: StateFlow<String?> = _puppetSelectedMorph.asStateFlow()
+
+    fun setPuppetSelectedMorph(id: String?) { _puppetSelectedMorph.value = id }
+
+    /** Captures the current deformation (grid + pins at the playhead) as a new morph. One undo step. */
+    fun puppetCaptureMorph(layerId: String) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val t = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layerId) { PuppetOps.captureMorph(it, t) }
+        _puppetSelectedMorph.value = LayerTree.find(current, layerId)?.puppet?.morphs?.lastOrNull()?.id
+    }
+
+    fun puppetRemoveMorph(layerId: String, morphId: String) =
+        updateLayer(layerId) { PuppetOps.removeMorph(it, morphId) }
+
+    fun puppetRenameMorph(layerId: String, morphId: String, name: String) =
+        updateLayer(layerId) { PuppetOps.renameMorph(it, morphId, name) }
+
+    /**
+     * Sets a morph's weight (0..1) at the playhead. Edits sharing a [coalesceKey] (one drag)
+     * become a single undo step; call [endGesture] at the end.
+     */
+    fun puppetSetMorphWeight(layerId: String, morphId: String, weight: Float, coalesceKey: String? = null) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val t = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layerId, coalesceKey) { PuppetOps.setMorphWeight(it, morphId, t, weight) }
+    }
+
+    /** Toggles the keyframe of a morph's weight at the playhead. One undo step. */
+    fun puppetToggleMorphKeyframe(layerId: String, morphId: String) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val t = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layerId) { PuppetOps.toggleMorphKeyframe(it, morphId, t) }
+    }
+
+    fun puppetClearMorphKeyframes(layerId: String, morphId: String) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        val t = localTime(layer).coerceIn(0.0, layer.duration)
+        updateLayer(layerId) { PuppetOps.clearMorphKeyframes(it, morphId, t) }
+    }
+
+    /** Turns a bone's spring on (default parameters) or off. One undo step. */
+    fun puppetSetSpring(layerId: String, boneId: String, on: Boolean) =
+        updateLayer(layerId) { PuppetOps.setSpring(it, boneId, if (on) dev.kinesis.core.model.PuppetSpring() else null) }
+
+    /** Spring stiffness slider (one drag = one undo step, see [puppetMovePin]). */
+    fun puppetSetSpringStiffness(layerId: String, boneId: String, stiffness: Float, coalesceKey: String? = null) =
+        updateLayer(layerId, coalesceKey) { PuppetOps.setSpringStiffness(it, boneId, stiffness) }
+
+    /** Spring damping slider (one drag = one undo step, see [puppetMovePin]). */
+    fun puppetSetSpringDamping(layerId: String, boneId: String, damping: Float, coalesceKey: String? = null) =
+        updateLayer(layerId, coalesceKey) { PuppetOps.setSpringDamping(it, boneId, damping) }
+
+    /**
+     * Converts the bone's spring simulation into keyframes over the whole layer (bake), then
+     * turns the spring off so the keyframes can be edited by hand. One undo step.
+     */
+    fun puppetBakeSpring(layerId: String, boneId: String) {
+        val layer = LayerTree.find(current, layerId) ?: return
+        updateLayer(layerId) { PuppetOps.bakeSpring(it, boneId, 0.0, layer.duration, current.composition.fps) }
+    }
+
+    /** Moves a pin up (+1) or down (−1) in the overlap order. One undo step. */
+    fun puppetMovePinPriority(layerId: String, pinId: String, delta: Int) =
+        updateLayer(layerId) { PuppetOps.movePinPriority(it, pinId, delta) }
+
+    /** Pin depth slider, in layer-local pixels (one drag = one undo step, see [puppetMovePin]). */
+    fun puppetSetPinDepth(layerId: String, pinId: String, depth: Float, coalesceKey: String? = null) =
+        updateLayer(layerId, coalesceKey) { PuppetOps.setPinDepth(it, pinId, depth) }
 
     /**
      * Runs a script command in the isolated plugin process and applies what it returned, after checking it, as one
@@ -1270,6 +1368,40 @@ class EditorViewModel(app: Application, val projectId: String) : AndroidViewMode
             } catch (e: Exception) {
                 Log.w("Kinesis", "import failed", e)
                 notify("Import failed: ${e.message ?: e.javaClass.simpleName}", true)
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
+    /**
+     * Imports a PSD file: one image layer per PSD layer, PSD groups as group layers, each layer
+     * as a full-canvas PNG so its position is preserved. One undo step; the top imported layer
+     * ends up selected.
+     */
+    fun importPsd(uri: Uri) {
+        viewModelScope.launch {
+            _busy.value = true
+            try {
+                val start = _time.value
+                val result = withContext(Dispatchers.IO) {
+                    val resolver = getApplication<Application>().contentResolver
+                    (resolver.openInputStream(uri) ?: throw IOException("Cannot open $uri")).use { input ->
+                        PsdImporter.import(store, projectId, current, input, start)
+                    }
+                }
+                edit { p -> p.copy(assets = p.assets + result.assets, layers = p.layers + result.layers) }
+                _mediaRevision.value++
+                result.topLayerId?.let { select(it) }
+                val summary = text(R.string.psd_imported, result.layerCount, result.groupCount)
+                val detail = if (result.warnings.isEmpty()) summary else summary + "\n" + result.warnings.take(3).joinToString("\n")
+                notify(detail, result.warnings.isNotEmpty())
+            } catch (e: PsdFormatException) {
+                Log.w("Kinesis", "PSD import failed", e)
+                notify(text(R.string.psd_import_failed, e.message ?: e.javaClass.simpleName), true)
+            } catch (e: Exception) {
+                Log.w("Kinesis", "PSD import failed", e)
+                notify(text(R.string.psd_import_failed, e.message ?: e.javaClass.simpleName), true)
             } finally {
                 _busy.value = false
             }

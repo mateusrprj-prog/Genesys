@@ -34,6 +34,7 @@ import java.io.File
  * - `schema/knsproj-v12.schema.json` — the v11 schema with the cut-out recipe of a clip renamed from `roto` to `cutout`;
  * - `schema/knsproj-v13.schema.json` — the v12 schema plus the Puppet / mesh warp (`puppet` of a layer);
  * - `schema/knsproj-v14.schema.json` — the v13 schema plus Puppet Pro part 2 (bones, FK/IK kinematics, weight paint, pin `boneId`);
+ * - `schema/knsproj-v15.schema.json` — the v14 schema plus Puppet Pro part 3 (morph targets, spring bones, pin overlap `priority`/`depth`);
  * - `tools/knsproj/effects.json` — the registry for the Python validator;
  * - the effects table of `docs/knsproj.md`.
  *
@@ -86,6 +87,9 @@ class RegistryArtifactsTest {
 
     @Test
     fun schemaV14() = check(File(root, "schema/knsproj-v14.schema.json"), JsonPretty.print(buildSchemaV14()) + "\n")
+
+    @Test
+    fun schemaV15() = check(File(root, "schema/knsproj-v15.schema.json"), JsonPretty.print(buildSchemaV15()) + "\n")
 
     @Test
     fun pythonRegistry() = check(File(root, "tools/knsproj/effects.json"), JsonPretty.print(registryJson()) + "\n")
@@ -680,6 +684,75 @@ class RegistryArtifactsTest {
         val m = LinkedHashMap(v13)
         m["\$id"] = str("https://github.com/gustajunq/kinesis/schema/knsproj-v14.schema.json")
         m["title"] = str("Kinesis project (.knsproj) — project.json, format version 14")
+        m["\$defs"] = JsonObject(defs)
+        m["properties"] = JsonObject(props)
+        return JsonObject(m)
+    }
+
+    /**
+     * Version 15 = version 14 plus Puppet Pro part 3: morph targets (`puppet.morphs`, one
+     * animated weight per morph), spring bones (`spring` of a bone: stiffness/damping) and pin
+     * overlap control (`priority` and `depth` of a pin).
+     */
+    private fun buildSchemaV15(): JsonObject {
+        val v14 = buildSchemaV14()
+        val defs = LinkedHashMap(v14.getValue("\$defs").jsonObject)
+        defs["puppetMorph"] = obj(
+            "description" to str("A Puppet morph target (V9): a named pose — grid offsets and/or pin offsets relative to the rest grid — blended into the deformation with its animated weight 0..1."),
+            "type" to str("object"),
+            "properties" to obj(
+                "id" to obj("type" to str("string"), "minLength" to JsonPrimitive(1)),
+                "name" to obj("type" to str("string")),
+                "gridOffsets" to obj(
+                    "type" to str("array"), "items" to ref("vec2"),
+                    "description" to str("Offset of each grid control point, row-major (top to bottom), (cols+1)*(rows+1) entries; missing entries are zero."),
+                ),
+                "pinOffsets" to obj(
+                    "type" to str("object"),
+                    "additionalProperties" to ref("vec2"),
+                    "description" to str("Offset per pin (pinId -> [x, y] in layer-local pixels); only pins with a non-zero offset are stored."),
+                ),
+                "weight" to ref("animFloat"),
+            ),
+            "additionalProperties" to JsonPrimitive(false),
+            "required" to JsonArray(listOf(str("id"))),
+        )
+        defs["puppetSpring"] = obj(
+            "description" to str("Spring parameters of a Puppet bone (V9): the bone's angle chases its keyframed angle with damped-spring physics. Absent = rigid bone, keyframed angle used directly."),
+            "type" to str("object"),
+            "properties" to obj(
+                "stiffness" to num(1, 200, "Spring constant (default 30): higher = stiffer, chases the target faster."),
+                "damping" to num(0, 40, "Damping (default 6): 0 = oscillates freely, high = returns to the target without oscillating."),
+            ),
+            "additionalProperties" to JsonPrimitive(false),
+        )
+        val pin = defs.getValue("puppetPin").jsonObject
+        val pinProps = LinkedHashMap(pin.getValue("properties").jsonObject)
+        pinProps["priority"] = obj(
+            "type" to str("integer"), "minimum" to JsonPrimitive(-5), "maximum" to JsonPrimitive(5),
+            "description" to str("Overlap priority (default 0): where pins overlap, the higher-priority pin dominates the blend (its weight is multiplied by 2^priority)."),
+        )
+        pinProps["depth"] = obj(
+            "type" to str("number"), "minimum" to JsonPrimitive(-2000), "maximum" to JsonPrimitive(2000),
+            "description" to str("Depth offset in layer-local pixels, stored for 3D layers; the 2D mesh is a single draw and does not use it."),
+        )
+        defs["puppetPin"] = JsonObject(LinkedHashMap(pin).also { it["properties"] = JsonObject(pinProps) })
+        val bone = defs.getValue("puppetBone").jsonObject
+        val boneProps = LinkedHashMap(bone.getValue("properties").jsonObject)
+        boneProps["spring"] = ref("puppetSpring")
+        defs["puppetBone"] = JsonObject(LinkedHashMap(bone).also { it["properties"] = JsonObject(boneProps) })
+        val puppet = defs.getValue("puppet").jsonObject
+        val puppetProps = LinkedHashMap(puppet.getValue("properties").jsonObject)
+        puppetProps["morphs"] = obj(
+            "type" to str("array"), "items" to ref("puppetMorph"),
+            "description" to str("Morph targets (V9): named poses blended by animated weight 0..1, on top of pins and grid."),
+        )
+        defs["puppet"] = JsonObject(LinkedHashMap(puppet).also { it["properties"] = JsonObject(puppetProps) })
+        val props = LinkedHashMap<String, JsonElement>()
+        for ((k, v) in v14.getValue("properties").jsonObject) props[k] = if (k == "formatVersion") obj("const" to JsonPrimitive(15)) else v
+        val m = LinkedHashMap(v14)
+        m["\$id"] = str("https://github.com/gustajunq/kinesis/schema/knsproj-v15.schema.json")
+        m["title"] = str("Kinesis project (.knsproj) — project.json, format version 15")
         m["\$defs"] = JsonObject(defs)
         m["properties"] = JsonObject(props)
         return JsonObject(m)

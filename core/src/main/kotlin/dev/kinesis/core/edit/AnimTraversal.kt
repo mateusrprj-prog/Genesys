@@ -62,6 +62,17 @@ fun Layer.mapAnimatables(m: AnimMapper): Layer {
         audio = audio?.let { it.copy(volume = f(it.volume)) },
         object3d = object3d?.let { it.copy(size = f(it.size), material = mat(it.material)) },
         model3d = model3d?.let { it.copy(size = f(it.size), material = it.material?.let(::mat)) },
+        // Puppet (V9): pin offsets, grid offsets and bone angles are animatables like any other
+        // property, so they shift with the layer on trim/split, move with the timeline diamonds
+        // and show up in keyframeTimes()/allAnimatables().
+        puppet = puppet?.let { pu ->
+            pu.copy(
+                pins = pu.pins.map { pin -> pin.copy(offset = v2(pin.offset)) },
+                grid = pu.grid.map { v2(it) },
+                bones = pu.bones.map { b -> b.copy(angle = f(b.angle)) },
+                morphs = pu.morphs.map { m -> m.copy(weight = f(m.weight)) },
+            )
+        },
         camera = camera?.let {
             it.copy(
                 position = it.position?.let(::v3), target = v3(it.target), rotation = v3(it.rotation), fov = f(it.fov),

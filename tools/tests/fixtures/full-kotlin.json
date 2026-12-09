@@ -1,6 +1,6 @@
 {
   "format": "knsproj",
-  "formatVersion": 14,
+  "formatVersion": 15,
   "generator": "tests",
   "meta": {
     "title": "Everything",

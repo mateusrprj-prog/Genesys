@@ -137,6 +137,12 @@ def v11_to_v12(doc):
     return doc
 
 
+def v14_to_v15(doc):
+    """Version 15 only adds optional fields (Puppet morph targets, spring bones, pin priority/depth)."""
+    doc["formatVersion"] = 15
+    return doc
+
+
 def v13_to_v14(doc):
     """Version 14 only adds optional fields (Puppet bones, kinematics, weights, pin boneId)."""
     doc["formatVersion"] = 14
@@ -149,7 +155,7 @@ def v12_to_v13(doc):
     return doc
 
 
-STEPS = {1: v1_to_v2, 2: v2_to_v3, 3: v3_to_v4, 4: v4_to_v5, 5: v5_to_v6, 6: v6_to_v7, 7: v7_to_v8, 8: v8_to_v9, 9: v9_to_v10, 10: v10_to_v11, 11: v11_to_v12, 12: v12_to_v13, 13: v13_to_v14}
+STEPS = {1: v1_to_v2, 2: v2_to_v3, 3: v3_to_v4, 4: v4_to_v5, 5: v5_to_v6, 6: v6_to_v7, 7: v7_to_v8, 8: v8_to_v9, 9: v9_to_v10, 10: v10_to_v11, 11: v11_to_v12, 12: v12_to_v13, 13: v13_to_v14, 14: v14_to_v15}
 
 
 def migrate(doc, to_version):

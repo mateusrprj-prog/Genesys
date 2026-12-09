@@ -282,10 +282,76 @@ object LayerProps {
         layer.masks.forEachIndexed { i, _ -> add(PropSection("masks.$i", maskProps(i))) }
     }
 
-    /** Every animatable property of [layer] (all sections flattened). */
-    fun all(layer: Layer): List<AnimProp<*>> = sections(layer).flatMap { it.props }
+    /** Every animatable property of [layer] (all sections flattened, plus the Puppet channels). */
+    fun all(layer: Layer): List<AnimProp<*>> = sections(layer).flatMap { it.props } + puppetProps(layer)
 
     fun find(layer: Layer, id: String): AnimProp<*>? = all(layer).firstOrNull { it.id == id }
+
+    /** Stable id of the displacement channel of pin [pinId] (`puppet.pin.pin1.offset`). */
+    fun pinOffsetPropId(pinId: String) = "puppet.pin.$pinId.offset"
+
+    /** Stable id of the angle channel of bone [boneId] (`puppet.bone.bone1.angle`). */
+    fun boneAnglePropId(boneId: String) = "puppet.bone.$boneId.angle"
+
+    /** Stable id of the weight channel of morph [morphId] (`puppet.morph.morph1.weight`). */
+    fun morphWeightPropId(morphId: String) = "puppet.morph.$morphId.weight"
+
+    /** Stable id of the displacement channel of grid point [index] (`puppet.grid.3.offset`). */
+    fun gridOffsetPropId(index: Int) = "puppet.grid.$index.offset"
+
+    /**
+     * Animatable Puppet channels of [layer] as [AnimProp]s — one displacement (Vec2) per pin, one
+     * angle (Float) per bone, one displacement per grid point, one weight (Float 0..1) per morph
+     * target — so the curve editor, the graph editor, keyframe navigation and keyframe copy/paste
+     * work on pins exactly like on any other property (V9: before this, pin keyframes only
+     * existed through the Puppet panel's toggle button and were invisible everywhere else).
+     * Empty when the layer has no Puppet.
+     *
+     * These are deliberately NOT in [sections]: the properties panel has its own Puppet page
+     * (EditPage.PUPPET), and pin rows there would duplicate it. The lenses are resolved by id
+     * through [find]/[all], and the Puppet page opens the curve/graph editors on them.
+     *
+     * The getters are total: a pin/bone removed while an editor is open reads as a static zero
+     * instead of crashing (the curve editor then shows "needs keyframes" and closes on its own
+     * when the prop id stops resolving).
+     */
+    fun puppetProps(layer: Layer): List<AnimProp<*>> {
+        val puppet = layer.puppet ?: return emptyList()
+        val out = ArrayList<AnimProp<*>>()
+        for (pin in puppet.pins) {
+            out += v2prop(
+                pinOffsetPropId(pin.id), Vec2Kind(PropUnit.PX, 1f, -2000f, 2000f),
+                { l -> l.puppet?.pins?.firstOrNull { it.id == pin.id }?.offset ?: anim(Vec2.ZERO) },
+                { l, a -> PuppetOps.updatePin(l, pin.id) { it.copy(offset = a) } },
+                "puppet.pin.offset",
+            )
+        }
+        for (bone in puppet.bones) {
+            out += fprop(
+                boneAnglePropId(bone.id), FloatKind(-360f, 360f, PropUnit.DEG),
+                { l -> l.puppet?.bones?.firstOrNull { it.id == bone.id }?.angle ?: anim(0f) },
+                { l, a -> PuppetOps.updateBone(l, bone.id) { it.copy(angle = a) } },
+                "puppet.bone.angle",
+            )
+        }
+        for (morph in puppet.morphs) {
+            out += fprop(
+                morphWeightPropId(morph.id), FloatKind(0f, 1f, PropUnit.PERCENT, 0f, 1f, 100f),
+                { l -> l.puppet?.morphs?.firstOrNull { it.id == morph.id }?.weight ?: anim(0f) },
+                { l, a -> PuppetOps.updateMorph(l, morph.id) { it.copy(weight = a) } },
+                "puppet.morph.weight",
+            )
+        }
+        for (i in 0 until puppet.pointCount) {
+            out += v2prop(
+                gridOffsetPropId(i), Vec2Kind(PropUnit.PX, 1f, -2000f, 2000f),
+                { l -> l.puppet?.grid?.getOrNull(i) ?: anim(Vec2.ZERO) },
+                { l, a -> PuppetOps.updateGridAnim(l, i, a) },
+                "puppet.grid.offset",
+            )
+        }
+        return out
+    }
 
     /**
      * Animatable parameters of the effect at index [i], built from [EffectRegistry]. Label keys are

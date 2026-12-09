@@ -127,7 +127,7 @@ object JsonPretty {
  * version N and returns one of version N + 1.
  */
 object Migrations {
-    private val steps: Map<Int, (JsonObject) -> JsonObject> = mapOf(1 to ::v1ToV2, 2 to ::v2ToV3, 3 to ::v3ToV4, 4 to ::v4ToV5, 5 to ::v5ToV6, 6 to ::v6ToV7, 7 to ::v7ToV8, 8 to ::v8ToV9, 9 to ::v9ToV10, 10 to ::v10ToV11, 11 to ::v11ToV12, 12 to ::v12ToV13, 13 to ::v13ToV14)
+    private val steps: Map<Int, (JsonObject) -> JsonObject> = mapOf(1 to ::v1ToV2, 2 to ::v2ToV3, 3 to ::v3ToV4, 4 to ::v4ToV5, 5 to ::v5ToV6, 6 to ::v6ToV7, 7 to ::v7ToV8, 8 to ::v8ToV9, 9 to ::v9ToV10, 10 to ::v10ToV11, 11 to ::v11ToV12, 12 to ::v12ToV13, 13 to ::v13ToV14, 14 to ::v14ToV15)
 
     fun migrate(root: JsonObject, fromVersion: Int): JsonObject {
         var doc = root
@@ -139,6 +139,9 @@ object Migrations {
         }
         return JsonObject(doc + ("formatVersion" to JsonPrimitive(FORMAT_VERSION)))
     }
+
+    /** Version 15 only adds optional fields (Puppet morph targets, spring bones, pin priority/depth), so version 14 documents are valid as they are. */
+    fun v14ToV15(doc: JsonObject): JsonObject = JsonObject(doc + ("formatVersion" to JsonPrimitive(15)))
 
     /** Version 14 only adds optional fields (Puppet bones, kinematics, weights, pin boneId), so version 13 documents are valid as they are. */
     fun v13ToV14(doc: JsonObject): JsonObject = JsonObject(doc + ("formatVersion" to JsonPrimitive(14)))

@@ -214,7 +214,7 @@ fun layerIcon(layer: Layer): ImageVector = when (layer.type) {
 
 enum class AddAction {
     TEXT, RECTANGLE, ELLIPSE, POLYGON, STAR, LINE, IMAGE, VIDEO, AUDIO,
-    CUBE, SPHERE, CYLINDER, CONE, TORUS, PLANE, TEXT3D, NULL_2D, NULL_3D, MODEL, CAMERA, LIGHT_DIRECTIONAL, LIGHT_POINT, LIGHT_AMBIENT,
+    CUBE, SPHERE, CYLINDER, CONE, TORUS, PLANE, TEXT3D, NULL_2D, NULL_3D, MODEL, CAMERA, LIGHT_DIRECTIONAL, LIGHT_POINT, LIGHT_AMBIENT, PSD,
 }
 
 private class AddItem(val action: AddAction, val label: Int, val icon: ImageVector)
@@ -238,6 +238,7 @@ fun AddSheet(section: AddSection, onDismiss: () -> Unit, onAdd: (AddAction) -> U
             AddItem(AddAction.IMAGE, R.string.layer_image, Icons.Filled.Image),
             AddItem(AddAction.VIDEO, R.string.layer_video, Icons.Filled.Movie),
             AddItem(AddAction.AUDIO, R.string.layer_audio, Icons.Filled.Audiotrack),
+            AddItem(AddAction.PSD, R.string.import_psd, Icons.Filled.Image),
         ),
         R.string.add_3d to listOf(
             AddItem(AddAction.CUBE, R.string.prim_cube, Icons.Filled.ViewInAr),

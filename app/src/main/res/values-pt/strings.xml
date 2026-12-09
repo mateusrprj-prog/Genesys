@@ -111,6 +111,9 @@
     <string name="import_font">Importar fonte</string>
     <string name="import_invalid">Este projeto não é válido:\n%1$s</string>
     <string name="import_project">Importar .knsproj</string>
+    <string name="import_psd">Importar PSD</string>
+    <string name="psd_imported">PSD importado: %1$d camadas em %2$d grupos</string>
+    <string name="psd_import_failed">Não foi possível importar o PSD: %1$s</string>
     <string name="include_audio">Incluir áudio</string>
     <string name="invert">Inverter</string>
     <string name="italic">Itálico</string>
@@ -826,6 +829,16 @@
     <string name="puppet_keyframe">Keyframe aqui</string>
     <string name="puppet_keyframe_remove">Remover keyframe aqui</string>
     <string name="puppet_animated">Animado no playhead</string>
+    <!-- Keyframes dos pins visíveis + curva (V9) -->
+    <string name="puppet_pin_offset">Deslocamento do pin</string>
+    <string name="puppet_grid_offset">Deslocamento do ponto da grade</string>
+    <string name="puppet_keyframes">Keyframes</string>
+    <string name="puppet_keyframe_none">Ainda não há keyframes — arraste o pin ou toque no botão ◆ para adicionar.</string>
+    <string name="puppet_keyframe_curve">Editar curva</string>
+    <string name="puppet_keyframe_duplicate">Duplicar keyframe no playhead</string>
+    <string name="puppet_keyframe_delete">Excluir keyframe</string>
+    <string name="puppet_keyframe_move_here">Mover keyframe selecionado para o playhead</string>
+    <string name="puppet_easing_bezier">Bézier</string>
     <!-- Ossos / IK / weight paint do Puppet (V8) -->
     <string name="puppet_mode_bones">Ossos</string>
     <string name="puppet_mode_weights">Pesos</string>
@@ -844,4 +857,23 @@
     <string name="puppet_brush_strength">Força do pincel</string>
     <string name="puppet_weights_hint">Arraste no preview para pintar o quanto o osso selecionado move cada ponto da grade (azul = nada, vermelho = tudo).</string>
     <string name="puppet_weights_auto_hint">Nada pintado ainda: cada ponto segue o osso mais próximo. Pintar um osso passa aquele ponto a usar os pesos pintados.</string>
+    <string name="puppet_mode_morphs">Morphs</string>
+    <string name="puppet_morph">Morph %1$d</string>
+    <string name="puppet_morphs_hint">Morphs são poses nomeadas da deformação atual: capture uma e dirija pelo peso. Misture vários morphs para montar expressões.</string>
+    <string name="puppet_no_morph">Ainda não há morphs — deforme a camada e capture a pose.</string>
+    <string name="puppet_morph_capture">Capturar pose atual como morph</string>
+    <string name="puppet_morph_name">Nome do morph</string>
+    <string name="puppet_morph_weight">Peso do morph</string>
+    <string name="puppet_morph_weight_hint">Peso 0 = pose fora, 1 = pose inteira. A pose capturada já está nos pins/na grade, então suba o peso só depois de zerar a base — senão a deformação dobra.</string>
+    <string name="puppet_remove_morph">Remover morph</string>
+    <string name="puppet_spring">Osso com mola</string>
+    <string name="puppet_spring_stiffness">Rigidez</string>
+    <string name="puppet_spring_damping">Amortecimento</string>
+    <string name="puppet_spring_bake">Converter mola em keyframes</string>
+    <string name="puppet_spring_bake_hint">Amostra a mola ao longo da camada e grava um keyframe por quadro, depois desliga a mola para você ajustar o movimento à mão.</string>
+    <string name="puppet_overlap">Prioridade de sobreposição</string>
+    <string name="puppet_depth">Profundidade (Z)</string>
+    <string name="puppet_overlap_up">Subir na sobreposição</string>
+    <string name="puppet_overlap_down">Descer na sobreposição</string>
+    <string name="puppet_overlap_hint">Onde os pins se sobrepõem, o pin de maior prioridade vence a mistura. A profundidade (Z) fica guardada para camadas 3D; a malha 2D é um único desenho e não a usa.</string>
 </resources>

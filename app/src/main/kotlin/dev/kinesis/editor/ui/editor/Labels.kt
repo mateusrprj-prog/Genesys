@@ -49,6 +49,10 @@ fun propLabelRes(key: String): Int = when (key) {
     "light.shadowDarkness" -> R.string.prop_shadow_darkness
     "light.intensity", "effect.intensity" -> R.string.prop_intensity
     "light.radius", "effect.radius" -> R.string.prop_radius
+    "puppet.pin.offset" -> R.string.puppet_pin_offset
+    "puppet.bone.angle" -> R.string.puppet_bone_angle
+    "puppet.grid.offset" -> R.string.puppet_grid_offset
+    "puppet.morph.weight" -> R.string.puppet_morph_weight
     "mask.feather" -> R.string.prop_feather
     "effect.brightness" -> R.string.prop_brightness
     "effect.contrast" -> R.string.prop_contrast

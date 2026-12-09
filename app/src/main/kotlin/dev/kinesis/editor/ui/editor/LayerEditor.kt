@@ -220,7 +220,7 @@ fun LayerEditor(
             EditPage.MASK -> SubPage(vm, layer, local, null, onEditCurve, back) { ScrollPage { MasksBlock(vm, layer, local, onEditCurve); MatteBlock(vm, project, layer) } }
             EditPage.TRANSITION -> SubPage(vm, layer, local, null, onEditCurve, back) { ScrollPage { TransitionsBlock(vm, layer) } }
             EditPage.LAYER -> SubPage(vm, layer, local, null, onEditCurve, back) { ScrollPage { LayerHeader(vm, layer); LayerSettings(vm, project, layer) } }
-            EditPage.PUPPET -> SubPage(vm, layer, local, null, onEditCurve, back) { PuppetPage(vm, project, layer, local) }
+            EditPage.PUPPET -> SubPage(vm, layer, local, null, onEditCurve, back) { PuppetPage(vm, project, layer, local, onEditCurve) }
         }
     }
 }

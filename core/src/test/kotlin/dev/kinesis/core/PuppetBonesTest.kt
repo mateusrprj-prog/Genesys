@@ -237,7 +237,7 @@ class PuppetBonesTest {
         assertEquals(PuppetKinematics.IK, restored.kinematics)
         assertEquals("bone2", restored.pins[0].boneId)
         assertEquals(1f, restored.weights["bone1"]!![12], 1e-4f)
-        // Um documento v13 (sem ossos) migra para v14 sem mudar nada.
+        // Um documento v13 (sem ossos) migra para v15 sem mudar nada.
         val v13 = text.replace("\"formatVersion\": ${dev.kinesis.core.model.FORMAT_VERSION}", "\"formatVersion\": 13")
         val migrated = dev.kinesis.core.format.KnsprojJson.decode(v13)
         assertEquals(dev.kinesis.core.model.FORMAT_VERSION, migrated.formatVersion)

@@ -153,6 +153,7 @@ fun AddMenu(initial: AddTab, actions: AddMenuActions, onDismiss: () -> Unit) {
                             listOf(
                                 MenuItem(R.string.layer_image, Icons.Filled.Image) { actions.onAction(AddAction.IMAGE) },
                                 MenuItem(R.string.layer_video, Icons.Filled.Movie) { actions.onAction(AddAction.VIDEO) },
+                                MenuItem(R.string.import_psd, Icons.Filled.Image) { actions.onAction(AddAction.PSD) },
                             ),
                         )
                         AddTab.AUDIO -> ItemGrid(

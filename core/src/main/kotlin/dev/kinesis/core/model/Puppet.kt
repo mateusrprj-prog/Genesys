@@ -13,6 +13,8 @@ import kotlin.math.acos
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -39,6 +41,11 @@ enum class PuppetPinKind {
  * influência em pixels locais; fora dele o pin não deforma nada. [boneId] vincula o pin à ponta
  * de um osso (V8): o repouso do pin passa a ser a ponta do osso no tempo [t], e o [offset]
  * continua somando por cima — em modo IK é esse offset que vira o alvo da cadeia.
+ * [priority] (V9, parte 3) é a prioridade de sobreposição do pin: quando dois pins se
+ * sobrepõem, o de maior prioridade domina a mistura (o peso dele é multiplicado por 2^priority;
+ * 0 = sem mudança, o comportamento antigo). [depth] é um deslocamento de profundidade em
+ * pixels, guardado para camadas 3D — o caminho 2D é um único draw e não o consome (ver
+ * [PuppetDeform.pinDisplacement]).
  */
 @Serializable
 data class PuppetPin(
@@ -51,9 +58,56 @@ data class PuppetPin(
     val kind: PuppetPinKind = PuppetPinKind.DEFORM,
     /** Osso cuja ponta é o repouso deste pin (null = pin livre, repouso em [x]/[y]). */
     val boneId: String? = null,
+    /** Prioridade de sobreposição: maior domina a mistura onde os pins se sobrepõem. */
+    val priority: Int = 0,
+    /** Deslocamento de profundidade em pixels (reservado para camadas 3D; o 2D não o usa). */
+    val depth: Float = 0f,
 ) {
     val isStiffness: Boolean get() = kind == PuppetPinKind.STIFFNESS
 }
+
+/**
+ * Parâmetros de mola de um osso (V9, Puppet Pro parte 3): o ângulo do osso passa a perseguir o
+ * ângulo keyframado com física de mola amortecida (ver [springAngle]) — o movimento secundário
+ * (balanço de cabelo, roupa, etc.) nasce do movimento keyframado, sem keyframes novos.
+ * [stiffness] é a constante da mola (1..200; maior = mais rígido, persegue o alvo mais rápido);
+ * [damping] é o amortecimento (0..40; 0 = oscila sem parar, alto = volta ao alvo sem oscilar).
+ * Um osso sem mola (`spring == null`) usa o ângulo keyframado direto, como antes.
+ */
+@Serializable
+data class PuppetSpring(
+    val stiffness: Float = DEFAULT_STIFFNESS,
+    val damping: Float = DEFAULT_DAMPING,
+) {
+    companion object {
+        const val DEFAULT_STIFFNESS = 30f
+        const val DEFAULT_DAMPING = 6f
+        const val MIN_STIFFNESS = 1f
+        const val MAX_STIFFNESS = 200f
+        const val MIN_DAMPING = 0f
+        const val MAX_DAMPING = 40f
+    }
+}
+
+/**
+ * Um morph target (V9, Puppet Pro parte 3): uma pose nomeada — um conjunto de offsets de grade
+ * e/ou de pins relativo à grade de repouso — misturada na deformação com o [weight] animável
+ * 0..1. A deformação final soma os offsets de cada morph ponderados pelo seu peso, por cima
+ * dos pins e da grade (que continuam valendo). [gridOffsets] tem (cols+1)×(rows+1) entradas em
+ * ordem das linhas (o que falta vale zero); [pinOffsets] só guarda os pins com offset diferente
+ * de zero (pins de rigidez nunca entram: o offset deles é sempre zero).
+ */
+@Serializable
+data class PuppetMorph(
+    @EncodeDefault val id: String,
+    val name: String = "",
+    /** Offset de cada ponto de controle da grade, em ordem das linhas (pixels locais). */
+    val gridOffsets: List<Vec2> = emptyList(),
+    /** Offset por pin (pinId -> deslocamento em pixels locais). */
+    val pinOffsets: Map<String, Vec2> = emptyMap(),
+    /** Peso animável 0..1: 0 = pose fora, 1 = pose inteira. Canal `puppet.morph.<id>.weight`. */
+    val weight: AnimFloat = anim(0f),
+)
 
 /** Como uma cadeia de ossos é articulada: osso por osso (FK) ou pela ponta (IK, two-bone). */
 @Serializable
@@ -85,6 +139,11 @@ data class PuppetBone(
     val length: Float = 100f,
     /** Ângulo local da pose de bind (repouso), em graus (0 = +X, sentido horário). */
     val restAngle: Float = 0f,
+    /**
+     * Mola do osso (V9, parte 3): null = osso rígido, usa o ângulo keyframado direto; com
+     * mola, o ângulo perseguido é o keyframado, com elasticidade (ver [springAngle]).
+     */
+    val spring: PuppetSpring? = null,
 ) {
     val restBase: Vec2 get() = Vec2(baseX, baseY)
 }
@@ -119,10 +178,14 @@ data class Puppet(
      * pesos pintados valem (normalizados por ponto, soma no máximo 1; 0 = segue pins/grade).
      */
     val weights: Map<String, List<Float>> = emptyMap(),
+    /** Morph targets (V9, parte 3): poses nomeadas misturadas por peso animável 0..1. */
+    val morphs: List<PuppetMorph> = emptyList(),
 ) {
     val pointCount: Int get() = (cols + 1) * (rows + 1)
 
     fun boneById(id: String): PuppetBone? = bones.firstOrNull { it.id == id }
+
+    fun morphById(id: String): PuppetMorph? = morphs.firstOrNull { it.id == id }
 
     /** Ossos sem filhos (pontas de cadeia). */
     fun tipBones(): List<PuppetBone> = bones.filter { b -> bones.none { it.parentId == b.id } }
@@ -132,6 +195,38 @@ data class Puppet(
         val n = pointCount
         if (grid.isEmpty()) return List(n) { Vec2.ZERO }
         return List(n) { i -> grid.getOrNull(i)?.at(t) ?: Vec2.ZERO }
+    }
+
+    /** Contribuição dos morphs à grade no tempo [t]: soma dos offsets ponderados pelos pesos. */
+    fun morphGridOffsets(t: Double): List<Vec2> {
+        val n = pointCount
+        if (morphs.isEmpty()) return List(n) { Vec2.ZERO }
+        return List(n) { i ->
+            var sx = 0f
+            var sy = 0f
+            for (m in morphs) {
+                val w = m.weight.at(t)
+                if (w == 0f) continue
+                val o = m.gridOffsets.getOrNull(i) ?: continue
+                sx += w * o.x
+                sy += w * o.y
+            }
+            Vec2(sx, sy)
+        }
+    }
+
+    /** Contribuição dos morphs ao deslocamento do pin [pinId] no tempo [t]. */
+    fun morphPinOffset(pinId: String, t: Double): Vec2 {
+        var sx = 0f
+        var sy = 0f
+        for (m in morphs) {
+            val w = m.weight.at(t)
+            if (w == 0f) continue
+            val o = m.pinOffsets[pinId] ?: continue
+            sx += w * o.x
+            sy += w * o.y
+        }
+        return Vec2(sx, sy)
     }
 
     companion object {
@@ -151,6 +246,8 @@ data class ResolvedPin(
     val dy: Float,
     val radius: Float,
     val stiffness: Boolean,
+    /** Prioridade de sobreposição (V9): o deformador multiplica o peso do pin por 2^priority. */
+    val priority: Int = 0,
 )
 
 /** Um osso resolvido num instante: base e ponta já com a cadeia FK (e o IK, se houver) aplicada. */
@@ -217,6 +314,40 @@ fun solveTwoBoneIk(base: Vec2, target: Vec2, l1: Float, l2: Float): Pair<Float, 
     return Pair((a1 * 180.0 / PI).toFloat(), (a2 * 180.0 / PI).toFloat())
 }
 
+/**
+ * Ângulo local efetivo do osso no tempo [t] (graus). Sem mola, é o ângulo keyframado. Com
+ * mola, é a simulação de um oscilador amortecido que persegue o ângulo keyframado:
+ * x'' = k·(alvo − x) − c·x', integrada por Euler semi-implícito em passos fixos de 1/120 s
+ * desde t = 0, com repouso no ângulo keyframado em 0 e velocidade inicial zero.
+ *
+ * É DETERMINÍSTICA em função de [t] e dos keyframes: o preview e a exportação avaliam a
+ * mesma função e veem o mesmo resultado, sem estado guardado entre quadros. O preço é o
+ * custo O(t·120) por avaliação — a simulação recomeça do zero a cada quadro — o que é
+ * barato em float (10 s de timeline são 1200 passos), mas cresce com o tempo da camada.
+ * A mola responde ao movimento keyframado DO PRÓPRIO osso; o movimento do pai chega pela
+ * cadeia FK (a base do osso se move com o pai). Em modo IK, a solução two-bone reescreve os
+ * ângulos dos dois últimos elos e vence a mola neles.
+ */
+fun Puppet.springAngle(bone: PuppetBone, t: Double): Float {
+    val spring = bone.spring ?: return bone.angle.at(t)
+    val k = spring.stiffness.coerceIn(PuppetSpring.MIN_STIFFNESS, PuppetSpring.MAX_STIFFNESS).toDouble()
+    val c = spring.damping.coerceIn(PuppetSpring.MIN_DAMPING, PuppetSpring.MAX_DAMPING).toDouble()
+    val dt = 1.0 / 120.0
+    var x = bone.angle.at(0.0).toDouble()
+    var v = 0.0
+    var time = 0.0
+    val end = t.coerceAtLeast(0.0)
+    while (time < end) {
+        val step = min(dt, end - time)
+        val target = bone.angle.at(time + step).toDouble()
+        val acc = k * (target - x) - c * v
+        v += acc * step
+        x += v * step
+        time += step
+    }
+    return x.toFloat()
+}
+
 /** Amostra [puppet] no tempo local [t]; `null` quando não há deformação nenhuma. */
 fun Puppet.resolve(t: Double): ResolvedPuppet? {
     if (!enabled) return null
@@ -225,7 +356,10 @@ fun Puppet.resolve(t: Double): ResolvedPuppet? {
     val pointCount = (cols + 1) * (rows + 1)
     // Amostrado já no tamanho coerido, para a grade nunca desalinhar da malha (um arquivo
     // escrito à mão com cols/rows fora de 1..16 não quebra o desenho).
-    val grid = List(pointCount) { i -> grid.getOrNull(i)?.at(t) ?: Vec2.ZERO }
+    val baseGrid = List(pointCount) { i -> grid.getOrNull(i)?.at(t) ?: Vec2.ZERO }
+    // Morphs (V9, parte 3): os offsets ponderados somam por cima da grade e dos pins.
+    val morphGrid = morphGridOffsets(t)
+    val grid = List(pointCount) { i -> baseGrid[i] + morphGrid[i] }
 
     // --- ossos: FK (cadeia) e, em modo IK, two-bone nas pontas com pin vinculado ---
     val resolvedBones = resolveBones(t)
@@ -233,8 +367,9 @@ fun Puppet.resolve(t: Double): ResolvedPuppet? {
     // Pins vinculados: o repouso é a ponta do osso resolvida; o offset animável soma por cima.
     val pins = pins.map { p ->
         val rest = if (p.boneId != null) boneById[p.boneId]?.tip ?: Vec2(p.x, p.y) else Vec2(p.x, p.y)
-        val o = if (p.isStiffness) Vec2.ZERO else p.offset.at(t)
-        ResolvedPin(rest.x, rest.y, o.x, o.y, max(p.radius, 1f), p.isStiffness)
+        // Pins de rigidez nunca se movem (nem pelo morph: a pose não os inclui na captura).
+        val o = if (p.isStiffness) Vec2.ZERO else p.offset.at(t) + morphPinOffset(p.id, t)
+        ResolvedPin(rest.x, rest.y, o.x, o.y, max(p.radius, 1f), p.isStiffness, p.priority)
     }
     val hasPinMotion = pins.any { it.dx != 0f || it.dy != 0f }
     val hasGridMotion = grid.any { it.x != 0f || it.y != 0f }
@@ -270,6 +405,11 @@ fun Puppet.resolve(t: Double): ResolvedPuppet? {
 fun Puppet.resolveBones(t: Double): List<ResolvedBone> {
     if (bones.isEmpty()) return emptyList()
     val byId = bones.associateBy { it.id }
+    // Ângulos locais efetivos no tempo t: com mola, o ângulo é o simulado (que persegue o
+    // keyframado com elasticidade); sem mola, é o keyframado direto. Calculado uma vez por
+    // resolve, para a cadeia inteira usar o mesmo valor.
+    val effAngle = bones.associate { it.id to springAngle(it, t) }
+    fun eff(b: PuppetBone): Float = effAngle[b.id] ?: b.angle.at(t)
     val done = LinkedHashMap<String, ResolvedBone>()
     fun restAngle(bone: PuppetBone, seen: Set<String>): Float {
         var sum = bone.restAngle
@@ -287,7 +427,7 @@ fun Puppet.resolveBones(t: Double): List<ResolvedBone> {
         done[bone.id]?.let { return it }
         if (bone.id in seen) {
             // Ciclo no parentId (arquivo à mão): trata o osso como raiz para não recursar.
-            val a = bone.angle.at(t)
+            val a = eff(bone)
             val root = ResolvedBone(bone.id, bone.restBase, bone.restBase + dirDeg(a) * bone.length, a, bone.length, bone.restBase, bone.restAngle)
             done[bone.id] = root
             return root
@@ -297,12 +437,12 @@ fun Puppet.resolveBones(t: Double): List<ResolvedBone> {
         val restBase = parentResolved?.restTip ?: bone.restBase
         val base = parentResolved?.tip ?: bone.restBase
         val restAng = restAngle(bone, emptySet())
-        var absAng = bone.angle.at(t)
+        var absAng = eff(bone)
         var p = bone.parentId
         var guard = setOf(bone.id)
         while (p != null && p !in guard) {
             val par = byId[p] ?: break
-            absAng += par.angle.at(t)
+            absAng += eff(par)
             guard += p
             p = par.parentId
         }
@@ -513,6 +653,11 @@ object PuppetDeform {
      * ele pelo deslocamento inteiro, e cada vez menos até zero no limite do raio; dois pins que
      * concordam não somam o deslocamento em dobro; um pin de rigidez (deslocamento zero, peso
      * [Puppet.STIFFNESS_WEIGHT]×) puxa o resultado para zero na região dele.
+     *
+     * Overlap (V9, parte 3): o peso de cada pin é multiplicado por 2^priority — onde dois pins
+     * se sobrepõem, o de maior prioridade domina a média ponderada. Com todos os pins em
+     * prioridade 0 o fator é 1 e o comportamento é o antigo. Isto NÃO reordena triângulos: a
+     * malha é um único draw, e a "ordem" só decide qual deslocamento vence na mistura.
      */
     fun pinDisplacement(x: Float, y: Float, pins: List<ResolvedPin>): Vec2 {
         var sx = 0f
@@ -527,6 +672,8 @@ object PuppetDeform {
             val q = 1f - d2 / r2
             var w = q * q
             if (p.stiffness) w *= Puppet.STIFFNESS_WEIGHT
+            // Prioridade de sobreposição: 2^priority (0 = sem mudança, 1 = peso dobrado...).
+            w *= 2.0.pow(p.priority.toDouble()).toFloat()
             sx += w * p.dx
             sy += w * p.dy
             sw += w

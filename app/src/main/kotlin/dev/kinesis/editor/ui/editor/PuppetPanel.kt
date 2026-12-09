@@ -1,6 +1,8 @@
 package dev.kinesis.editor.ui.editor
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -17,15 +19,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -34,11 +43,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -47,19 +59,27 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.kinesis.core.anim.Easing
+import dev.kinesis.core.anim.Keyframe
+import dev.kinesis.core.anim.KeyframeOps
 import dev.kinesis.core.anim.at
+import dev.kinesis.core.edit.LayerProps
 import dev.kinesis.core.model.Layer
 import dev.kinesis.core.model.LayerTree
 import dev.kinesis.core.model.Puppet
 import dev.kinesis.core.model.PuppetBone
 import dev.kinesis.core.model.PuppetDeform
 import dev.kinesis.core.model.PuppetKinematics
+import dev.kinesis.core.model.PuppetMorph
 import dev.kinesis.core.model.PuppetPin
 import dev.kinesis.core.model.PuppetPinKind
+import dev.kinesis.core.model.PuppetSpring
 import dev.kinesis.core.model.defaultPinRadius
 import dev.kinesis.core.model.resolveBones
 import dev.kinesis.core.model.restGrid
@@ -71,11 +91,13 @@ import dev.kinesis.editor.ui.common.ChoiceChips
 import dev.kinesis.editor.ui.common.KeyframeButton
 import dev.kinesis.editor.ui.common.LabeledSlider
 import dev.kinesis.editor.ui.theme.KColors
+import dev.kinesis.editor.ui.theme.KShapes
+import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.hypot
 
-/** What the preview overlay edits: pins, grid control points, bones, or weight paint. */
-enum class PuppetEditMode { PINS, GRID, BONES, WEIGHTS }
+/** What the preview overlay edits: pins, grid control points, bones, weight paint, or morphs. */
+enum class PuppetEditMode { PINS, GRID, BONES, WEIGHTS, MORPHS }
 
 // ---------------------------------------------------------------------------------------- panel page
 
@@ -85,7 +107,7 @@ enum class PuppetEditMode { PINS, GRID, BONES, WEIGHTS }
  * happens in [PuppetOverlay], over the preview.
  */
 @Composable
-fun PuppetPage(vm: EditorViewModel, project: dev.kinesis.core.model.KnsProject, layer: Layer, local: Double) {
+fun PuppetPage(vm: EditorViewModel, project: dev.kinesis.core.model.KnsProject, layer: Layer, local: Double, onEditCurve: (CurveTarget) -> Unit) {
     // The overlay lives only while this page is open: leaving the page (or the layer) ends the mode,
     // so the preview never gets stuck with pins and no way to turn them off.
     DisposableEffect(layer.id) { onDispose { if (vm.puppetEditingId.value == layer.id) vm.setPuppetEditing(null) } }
@@ -96,8 +118,12 @@ fun PuppetPage(vm: EditorViewModel, project: dev.kinesis.core.model.KnsProject, 
     val selectedPinId by vm.puppetSelectedPin.collectAsState()
     val selectedGrid by vm.puppetSelectedGrid.collectAsState()
     val selectedBoneId by vm.puppetSelectedBone.collectAsState()
+    val selectedMorphId by vm.puppetSelectedMorph.collectAsState()
     val selectedPin = puppet?.pins?.firstOrNull { it.id == selectedPinId } ?: puppet?.pins?.lastOrNull()
     val selectedBone = puppet?.bones?.firstOrNull { it.id == selectedBoneId } ?: puppet?.bones?.lastOrNull()
+    val selectedMorph = puppet?.morphs?.firstOrNull { it.id == selectedMorphId } ?: puppet?.morphs?.lastOrNull()
+    // Composition time of the layer start: keyframe rows seek with it (tap a keyframe → playhead goes there).
+    val absStart = LayerTree.containerOffset(project, layer.id) + layer.start
     // V8: scrollable like every other layer-editor page (ScrollPage in LayerEditor.kt): the
     // content in Pins mode with a pin selected is taller than the docked sheet, and the old
     // non-scrollable Column with a weight(1f) spacer squeezed/cut the bottom controls off.
@@ -125,6 +151,7 @@ fun PuppetPage(vm: EditorViewModel, project: dev.kinesis.core.model.KnsProject, 
                 PuppetEditMode.GRID to stringResource(R.string.puppet_mode_grid),
                 PuppetEditMode.BONES to stringResource(R.string.puppet_mode_bones),
                 PuppetEditMode.WEIGHTS to stringResource(R.string.puppet_mode_weights),
+                PuppetEditMode.MORPHS to stringResource(R.string.puppet_mode_morphs),
             ),
             mode, { vm.setPuppetMode(it) },
         )
@@ -139,7 +166,7 @@ fun PuppetPage(vm: EditorViewModel, project: dev.kinesis.core.model.KnsProject, 
                     )
                 }
                 selectedPin?.let { pin ->
-                    PinControls(vm, layer, local, pin)
+                    PinControls(vm, layer, local, absStart, pin, onEditCurve)
                 }
             }
             PuppetEditMode.GRID -> {
@@ -169,7 +196,7 @@ fun PuppetPage(vm: EditorViewModel, project: dev.kinesis.core.model.KnsProject, 
                         puppet.bones.mapIndexed { i, b -> b.id to stringResource(R.string.puppet_bone, i + 1) },
                         selectedBone?.id ?: "", { vm.setPuppetSelectedBone(it) },
                     )
-                    selectedBone?.let { bone -> BoneControls(vm, layer, local, bone, selectedPin) }
+                    selectedBone?.let { bone -> BoneControls(vm, layer, local, bone, selectedPin, onEditCurve) }
                 }
                 Text(stringResource(R.string.puppet_kinematics), style = MaterialTheme.typography.bodyMedium, color = KColors.TextSecondary)
                 ChoiceChips(
@@ -209,6 +236,21 @@ fun PuppetPage(vm: EditorViewModel, project: dev.kinesis.core.model.KnsProject, 
                     )
                 }
             }
+            PuppetEditMode.MORPHS -> {
+                Text(stringResource(R.string.puppet_morphs_hint), style = MaterialTheme.typography.bodyMedium, color = KColors.TextSecondary)
+                if (puppet.morphs.isEmpty()) {
+                    Text(stringResource(R.string.puppet_no_morph), style = MaterialTheme.typography.bodyMedium, color = KColors.TextSecondary)
+                } else {
+                    ChoiceChips(
+                        puppet.morphs.mapIndexed { i, m -> m.id to m.name.ifBlank { stringResource(R.string.puppet_morph, i + 1) } },
+                        selectedMorph?.id ?: "", { vm.setPuppetSelectedMorph(it) },
+                    )
+                    selectedMorph?.let { morph -> MorphControls(vm, layer, local, morph, onEditCurve) }
+                }
+                OutlinedButton(onClick = { vm.puppetCaptureMorph(layer.id) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.puppet_morph_capture))
+                }
+            }
         }
         // V8: no weight(1f) spacer — with the scrollable Column above, the "Remove" button sits
         // at the end of the content and is always reachable by scrolling, never cut off.
@@ -220,9 +262,12 @@ fun PuppetPage(vm: EditorViewModel, project: dev.kinesis.core.model.KnsProject, 
 }
 
 @Composable
-private fun PinControls(vm: EditorViewModel, layer: Layer, local: Double, pin: PuppetPin) {
+private fun PinControls(vm: EditorViewModel, layer: Layer, local: Double, absStart: Double, pin: PuppetPin, onEditCurve: (CurveTarget) -> Unit) {
     val id = layer.id
     val hasKey = pin.offset.keyframeIndexAt(local) >= 0
+    // The segment the curve editor opens on (same rule as PropRow/SubPage): the keyframe at or
+    // before the playhead, when it has a following keyframe to ease towards.
+    val segment = KeyframeOps.segmentStartIndex(pin.offset, local)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -241,6 +286,35 @@ private fun PinControls(vm: EditorViewModel, layer: Layer, local: Double, pin: P
             { v -> vm.puppetSetPinRadius(id, pin.id, v, "puppet-radius:$id:${pin.id}") }, { vm.endGesture() },
             suffix = " px", min = 10f, max = 4000f,
         )
+        // Overlap (V9, parte 3): prioridade de sobreposição (maior domina onde os pins se
+        // sobrepõem) e profundidade em Z (guardada para camadas 3D; o caminho 2D não a usa).
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.puppet_overlap),
+                style = MaterialTheme.typography.bodyMedium, color = KColors.TextSecondary, modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = { vm.puppetMovePinPriority(id, pin.id, -1) },
+                enabled = pin.priority > dev.kinesis.core.edit.PuppetOps.MIN_PRIORITY,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.puppet_overlap_down), tint = KColors.TextSecondary)
+            }
+            Text("${pin.priority}", fontSize = 16.sp, color = KColors.TextPrimary, modifier = Modifier.width(28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            IconButton(
+                onClick = { vm.puppetMovePinPriority(id, pin.id, 1) },
+                enabled = pin.priority < dev.kinesis.core.edit.PuppetOps.MAX_PRIORITY,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.puppet_overlap_up), tint = KColors.TextSecondary)
+            }
+        }
+        LabeledSlider(
+            stringResource(R.string.puppet_depth), pin.depth, -500f..500f,
+            { v -> vm.puppetSetPinDepth(id, pin.id, v, "puppet-depth:$id:${pin.id}") }, { vm.endGesture() },
+            suffix = " px", min = -2000f, max = 2000f,
+        )
+        Text(stringResource(R.string.puppet_overlap_hint), style = MaterialTheme.typography.bodySmall, color = KColors.TextSecondary)
         Row(verticalAlignment = Alignment.CenterVertically) {
             KeyframeButton(
                 hasKey = hasKey, animated = pin.offset.isAnimated,
@@ -253,17 +327,116 @@ private fun PinControls(vm: EditorViewModel, layer: Layer, local: Double, pin: P
                 style = MaterialTheme.typography.bodySmall, color = KColors.TextSecondary,
             )
             Spacer(Modifier.weight(1f))
+            // Curve (easing) of the segment at the playhead: the same curve editor every other
+            // property uses (presets, Bézier handles, saved curves, copy/paste, graph). Live while
+            // dragging, one drag = one undo step — see CurveEditors in EditorScreen.kt.
+            IconButton(
+                onClick = { onEditCurve(CurveTarget(id, LayerProps.pinOffsetPropId(pin.id), segment)) },
+                enabled = pin.offset.isAnimated && segment >= 0 && segment < pin.offset.keyframes.size - 1,
+            ) {
+                Icon(Icons.Filled.ShowChart, stringResource(R.string.puppet_keyframe_curve), tint = if (pin.offset.isAnimated) KColors.TextPrimary else KColors.Disabled)
+            }
             IconButton(onClick = { vm.setPuppetSelectedPin(null); vm.puppetRemovePin(id, pin.id) }) {
                 Icon(Icons.Filled.Delete, stringResource(R.string.puppet_remove_pin), tint = KColors.TextSecondary)
+            }
+        }
+        PinKeyframeList(vm, layer, absStart, pin, onEditCurve)
+    }
+}
+
+/**
+ * Every keyframe of the pin's displacement (V9): time, displacement and easing of the segment
+ * that starts there. Tap a row to move the playhead to it; the icons edit that keyframe's
+ * curve, duplicate it at the playhead, or delete it. The button below moves the selected
+ * keyframe to the playhead (same move the timeline diamond drag does).
+ */
+@Composable
+private fun PinKeyframeList(vm: EditorViewModel, layer: Layer, absStart: Double, pin: PuppetPin, onEditCurve: (CurveTarget) -> Unit) {
+    val keys = pin.offset.keyframes
+    var selected by remember(layer.id, pin.id) { mutableIntStateOf(-1) }
+    // The selection is a list index: it goes stale when a keyframe is deleted, so outside the
+    // list range it reads as "none" instead of being stored.
+    val sel = if (selected in keys.indices) selected else -1
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.puppet_keyframes),
+                style = MaterialTheme.typography.bodyMedium, color = KColors.TextSecondary, modifier = Modifier.weight(1f),
+            )
+            Text("${keys.size}", style = MaterialTheme.typography.bodySmall, color = KColors.TextSecondary)
+        }
+        if (keys.isEmpty()) {
+            Text(stringResource(R.string.puppet_keyframe_none), style = MaterialTheme.typography.bodySmall, color = KColors.TextSecondary)
+        } else {
+            keys.forEachIndexed { i, kf ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(KShapes.Tile)
+                        .background(if (i == sel) KColors.ChipActive else Color.Transparent)
+                        .clickable { selected = i; vm.seek(absStart + kf.time) }
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        pinKeyframeLabel(kf),
+                        style = MaterialTheme.typography.bodySmall, color = KColors.TextPrimary,
+                        modifier = Modifier.weight(1f), maxLines = 1,
+                    )
+                    IconButton(
+                        onClick = { selected = i; onEditCurve(CurveTarget(layer.id, LayerProps.pinOffsetPropId(pin.id), i)) },
+                        enabled = i < keys.size - 1,
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(Icons.Filled.ShowChart, stringResource(R.string.puppet_keyframe_curve), tint = KColors.TextSecondary)
+                    }
+                    IconButton(
+                        onClick = { vm.puppetDuplicatePinKeyframe(layer.id, pin.id, i) },
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(Icons.Filled.ContentCopy, stringResource(R.string.puppet_keyframe_duplicate), tint = KColors.TextSecondary)
+                    }
+                    IconButton(
+                        onClick = { if (selected == i) selected = -1; vm.puppetRemovePinKeyframe(layer.id, pin.id, i) },
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(Icons.Filled.Delete, stringResource(R.string.puppet_keyframe_delete), tint = KColors.TextSecondary)
+                    }
+                }
+            }
+            OutlinedButton(
+                onClick = { vm.puppetMovePinKeyframeToPlayhead(layer.id, pin.id, sel) },
+                enabled = sel >= 0,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.puppet_keyframe_move_here))
             }
         }
     }
 }
 
+/** One line per keyframe: time, displacement and the easing of the segment that starts there. */
 @Composable
-private fun BoneControls(vm: EditorViewModel, layer: Layer, local: Double, bone: PuppetBone, selectedPin: PuppetPin?) {
+private fun pinKeyframeLabel(kf: Keyframe<Vec2>): String {
+    val time = String.format(Locale.US, "%.2f s", kf.time)
+    val value = String.format(Locale.US, "x %.1f, y %.1f", kf.value.x, kf.value.y)
+    return "$time · $value · ${easingShortLabel(kf.easing)}"
+}
+
+/** Short easing label for a keyframe row: preset name, or the curve kind when it is custom. */
+@Composable
+private fun easingShortLabel(e: Easing): String = when (e) {
+    is Easing.Preset -> easingLabel(e.preset)
+    is Easing.CubicBezier -> stringResource(R.string.puppet_easing_bezier)
+    is Easing.Cyclic -> stringResource(R.string.easing_cyclic)
+}
+
+@Composable
+private fun BoneControls(vm: EditorViewModel, layer: Layer, local: Double, bone: PuppetBone, selectedPin: PuppetPin?, onEditCurve: (CurveTarget) -> Unit) {
     val id = layer.id
     val hasKey = bone.angle.keyframeIndexAt(local) >= 0
+    // Same rule as PinControls: the segment at or before the playhead, when it has a next keyframe.
+    val segment = KeyframeOps.segmentStartIndex(bone.angle, local)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         LabeledSlider(
             stringResource(R.string.puppet_bone_angle), bone.angle.at(local), -180f..180f,
@@ -282,6 +455,14 @@ private fun BoneControls(vm: EditorViewModel, layer: Layer, local: Double, bone:
                 style = MaterialTheme.typography.bodySmall, color = KColors.TextSecondary,
             )
             Spacer(Modifier.weight(1f))
+            // Curve (easing) of the angle segment at the playhead — the bone's keyframes are
+            // visible on the timeline and in the graph through the same AnimProp lens (V9).
+            IconButton(
+                onClick = { onEditCurve(CurveTarget(id, LayerProps.boneAnglePropId(bone.id), segment)) },
+                enabled = bone.angle.isAnimated && segment >= 0 && segment < bone.angle.keyframes.size - 1,
+            ) {
+                Icon(Icons.Filled.ShowChart, stringResource(R.string.puppet_keyframe_curve), tint = if (bone.angle.isAnimated) KColors.TextPrimary else KColors.Disabled)
+            }
             IconButton(onClick = { vm.setPuppetSelectedBone(null); vm.puppetRemoveBone(id, bone.id) }) {
                 Icon(Icons.Filled.Delete, stringResource(R.string.puppet_remove_bone), tint = KColors.TextSecondary)
             }
@@ -297,6 +478,96 @@ private fun BoneControls(vm: EditorViewModel, layer: Layer, local: Double, bone:
                 Text(stringResource(if (bound) R.string.puppet_unbind_pin else R.string.puppet_bind_pin))
             }
         }
+        // Spring bone (V9, parte 3): o ângulo do osso persegue o keyframado com elasticidade.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.puppet_spring),
+                style = MaterialTheme.typography.bodyMedium, color = KColors.TextSecondary, modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = bone.spring != null,
+                onCheckedChange = { on -> vm.puppetSetSpring(id, bone.id, on) },
+                colors = SwitchDefaults.colors(checkedTrackColor = KColors.Accent),
+            )
+        }
+        bone.spring?.let { spring ->
+            LabeledSlider(
+                stringResource(R.string.puppet_spring_stiffness), spring.stiffness,
+                PuppetSpring.MIN_STIFFNESS..PuppetSpring.MAX_STIFFNESS,
+                { v -> vm.puppetSetSpringStiffness(id, bone.id, v, "puppet-spring-stiff:$id:${bone.id}") }, { vm.endGesture() },
+                suffix = "", min = PuppetSpring.MIN_STIFFNESS, max = PuppetSpring.MAX_STIFFNESS,
+            )
+            LabeledSlider(
+                stringResource(R.string.puppet_spring_damping), spring.damping,
+                PuppetSpring.MIN_DAMPING..PuppetSpring.MAX_DAMPING,
+                { v -> vm.puppetSetSpringDamping(id, bone.id, v, "puppet-spring-damp:$id:${bone.id}") }, { vm.endGesture() },
+                suffix = "", min = PuppetSpring.MIN_DAMPING, max = PuppetSpring.MAX_DAMPING,
+            )
+            OutlinedButton(onClick = { vm.puppetBakeSpring(id, bone.id) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.puppet_spring_bake))
+            }
+            Text(stringResource(R.string.puppet_spring_bake_hint), style = MaterialTheme.typography.bodySmall, color = KColors.TextSecondary)
+        }
+    }
+}
+
+/**
+ * Morph target selecionado (V9, parte 3): renomear, peso com keyframe e curva, excluir.
+ * O nome só é gravado quando o campo perde o foco (mesmo padrão do título do projeto em
+ * EditorChrome): cada tecla não vira um undo.
+ */
+@Composable
+private fun MorphControls(vm: EditorViewModel, layer: Layer, local: Double, morph: PuppetMorph, onEditCurve: (CurveTarget) -> Unit) {
+    val id = layer.id
+    val hasKey = morph.weight.keyframeIndexAt(local) >= 0
+    // Same rule as PinControls: the segment at or before the playhead, when it has a next keyframe.
+    val segment = KeyframeOps.segmentStartIndex(morph.weight, local)
+    var name by remember(layer.id, morph.id) { mutableStateOf(morph.name) }
+    var focused by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it.take(40) },
+            singleLine = true,
+            label = { Text(stringResource(R.string.puppet_morph_name)) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+            modifier = Modifier.fillMaxWidth().onFocusChanged { f ->
+                if (focused && !f.isFocused && name != morph.name) vm.puppetRenameMorph(id, morph.id, name.ifBlank { morph.name })
+                focused = f.isFocused
+            },
+        )
+        LabeledSlider(
+            stringResource(R.string.puppet_morph_weight), morph.weight.at(local), 0f..1f,
+            { v -> vm.puppetSetMorphWeight(id, morph.id, v, "puppet-morph-weight:$id:${morph.id}") }, { vm.endGesture() },
+            display = 100f, suffix = "%", min = 0f, max = 1f,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            KeyframeButton(
+                hasKey = hasKey, animated = morph.weight.isAnimated,
+                contentDescription = stringResource(if (hasKey) R.string.puppet_keyframe_remove else R.string.puppet_keyframe),
+                onClick = { vm.puppetToggleMorphKeyframe(id, morph.id) },
+                onLongClick = if (morph.weight.isAnimated) ({ vm.puppetClearMorphKeyframes(id, morph.id) }) else null,
+            )
+            Text(
+                stringResource(if (morph.weight.isAnimated) R.string.puppet_animated else R.string.puppet_keyframe),
+                style = MaterialTheme.typography.bodySmall, color = KColors.TextSecondary,
+            )
+            Spacer(Modifier.weight(1f))
+            // Curve (easing) of the weight segment at the playhead — the morph weight is an
+            // AnimProp like any other property (V9), so the same curve editor opens on it.
+            IconButton(
+                onClick = { onEditCurve(CurveTarget(id, LayerProps.morphWeightPropId(morph.id), segment)) },
+                enabled = morph.weight.isAnimated && segment >= 0 && segment < morph.weight.keyframes.size - 1,
+            ) {
+                Icon(Icons.Filled.ShowChart, stringResource(R.string.puppet_keyframe_curve), tint = if (morph.weight.isAnimated) KColors.TextPrimary else KColors.Disabled)
+            }
+            IconButton(onClick = { vm.setPuppetSelectedMorph(null); vm.puppetRemoveMorph(id, morph.id) }) {
+                Icon(Icons.Filled.Delete, stringResource(R.string.puppet_remove_morph), tint = KColors.TextSecondary)
+            }
+        }
+        Text(stringResource(R.string.puppet_morph_weight_hint), style = MaterialTheme.typography.bodySmall, color = KColors.TextSecondary)
     }
 }
 

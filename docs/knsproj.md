@@ -516,6 +516,7 @@ preview e para a exportação (o mesmo código desenha os dois).
 | `bones` | `[]` | ossos do rig (ver abaixo); vazio = sem rig, como na v13 |
 | `kinematics` | `"fk"` | `"fk"` (girar osso por osso) ou `"ik"` (arrastar a ponta resolve a cadeia por two-bone) |
 | `weights` | — | pesos pintados por osso: `boneId` → peso 0..1 por ponto de controle, em ordem das linhas; ausente = pesos automáticos (cada vértice segue o osso mais próximo) |
+| `morphs` | `[]` | morph targets (ver abaixo): poses nomeadas misturadas por peso animável 0..1 |
 
 **Pin** (`pins[]`): `id` (obrigatório), `x`/`y` (posição de repouso em pixels locais, obrigatórios),
 `offset` (deslocamento animável `[x, y]` a partir do repouso), `radius` (raio de influência em pixels locais;
@@ -523,13 +524,29 @@ padrão: um quarto do maior lado da camada) e `kind`: `deform` (padrão — arra
 redor) ou `stiffness` (o pin ancora a região: ele nunca se move e segura a deformação por perto).
 `boneId` (opcional): vincula o pin à ponta de um osso — o repouso do pin passa a ser a ponta resolvida do
 osso, e o `offset` continua somando por cima; em modo IK, o `offset` de um pin vinculado à ponta de uma
-cadeia vira o alvo do two-bone.
+cadeia vira o alvo do two-bone. `priority` (opcional, inteiro −5..5, padrão 0): prioridade de sobreposição —
+onde dois pins se sobrepõem, o de maior prioridade domina a mistura (o peso dele é multiplicado por
+2^`priority`). `depth` (opcional, em pixels, padrão 0): deslocamento de profundidade, guardado para camadas
+3D; a malha 2D é um único desenho e não o usa — a "ordem" no 2D é só qual deslocamento vence na mistura,
+não uma reordenação de triângulos.
 
 **Osso** (`bones[]`): `id` (obrigatório), `name`, `parentId` (null = raiz; a base resolvida de um filho é a
 ponta resolvida do pai), `baseX`/`baseY` (base de repouso em pixels locais, obrigatórios), `angle` (ângulo
 local animável em graus; 0 = apontando para +X, sentido horário), `length` (comprimento em pixels locais)
 e `restAngle` (ângulo local da pose de bind, em graus; padrão 0 — é a direção do osso quando criado).
 A deformação é medida pela diferença entre o ângulo atual e `restAngle`: girar o osso nunca muda a bind.
+`spring` (opcional): `{ "stiffness": 30, "damping": 6 }` — mola no osso: o ângulo efetivo persegue o ângulo
+keyframado com física de mola amortecida (passos fixos de 1/120 s desde t = 0, determinística em função da
+timeline, então preview e exportação veem o mesmo resultado). Sem `spring`, o osso usa o ângulo keyframado
+direto. A simulação pode ser convertida em keyframes (bake: um keyframe por quadro no ângulo do osso, com a
+mola desligada depois) para ajuste manual.
+
+**Morph target** (`morphs[]`): `id` (obrigatório), `name`, `gridOffsets` (deslocamento de cada ponto de
+controle da grade, em ordem das linhas) e `pinOffsets` (deslocamento por pin, só os diferentes de zero), e
+`weight` (peso animável 0..1; canal `puppet.morph.<id>.weight`, com timeline, curva e GraphEditor como
+qualquer outra propriedade). A deformação final soma os offsets de cada morph ponderados pelo peso, por cima
+dos pins e da grade. A captura grava a deformação atual (grade + pins no instante) com peso 0 — a pose já
+está na base, então o peso só deve subir depois de zerar a base, senão a deformação dobra.
 
 **Como a deformação dos ossos é calculada:** cada vértice soma, por osso, `peso × (posição transformada −
 posição de repouso)`, onde a transformada é a rotação em torno da base de repouso, pelo ângulo que o osso
@@ -541,7 +558,8 @@ pintados valem (normalizados por ponto, soma no máximo 1; 0 = segue pins/grade)
 
 **Como a deformação é calculada:** cada vértice da malha soma o deslocamento do seu ponto de controle da grade
 com o deslocamento dos pins: `Σ w·deslocamento / max(1, Σ w)`, onde o peso de um pin é `(1 − (d/r)²)²` (1 no
-pin, 0 no limite do raio, suave nos dois extremos). O piso 1 no divisor é o que dá a queda suave: um pin sozinho
+pin, 0 no limite do raio, suave nos dois extremos), multiplicado por 2^`priority` (prioridade de sobreposição;
+0 = sem mudança). Por cima disso somam os morphs: cada morph contribui com `peso × seus offsets` (grade e pins). O piso 1 no divisor é o que dá a queda suave: um pin sozinho
 move o vértice sob ele pelo deslocamento inteiro, e cada vez menos até zero no limite do raio; dois pins que
 concordam não somam o deslocamento em dobro. Um pin de rigidez pesa 12× mais e tem deslocamento zero, então
 perto dele a deformação tende a zero. A textura é mapeada na malha deformada, então máscaras, transições e
@@ -1242,6 +1260,7 @@ Erros da versão 6 e 7: `text3d.range` (`fontSize`, `depth`, `bevel`, `lineHeigh
   **v12** → a receita do recorte (`video.roto`) passa a se chamar `video.cutout` (seção 5.4). A migração move a chave, então os recortes de projetos v11 continuam editáveis; o leitor ainda aceita `roto`.
   **v13** → `puppet` nas camadas 2D: Puppet / mesh warp com pins (deformação e rigidez) e grade de pontos de controle, todos com deslocamento animável (seção 5.14; só um campo novo, documentos v12 abrem sem mudança).
   **v14** → Puppet Pro parte 2: ossos (`puppet.bones`, com `parentId`, ângulo animável e comprimento, e `restAngle` com o ângulo da pose de bind), cinemática FK/IK (`puppet.kinematics`), weight paint (`puppet.weights`) e `boneId` no pin (pin vinculado à ponta do osso; seção 5.14; só campos novos, documentos v13 abrem sem mudança).
+  **v15** → Puppet Pro parte 3: morph targets (`puppet.morphs`, poses nomeadas com peso animável 0..1), spring bones (`spring` no osso: rigidez/amortecimento, com bake em keyframes) e overlap control (`priority` e `depth` no pin; seção 5.14; só campos novos, documentos v14 abrem sem mudança).
   A CLI converte com `python3 tools/knsproj migrate <pasta>`.
 - Valores iguais ao padrão podem ser omitidos; `format`, `formatVersion`, `meta`, `composition`, `layers` e, em cada
   camada, `id`, `type`, `name`, `start` e `duration` são sempre escritos pelo app.

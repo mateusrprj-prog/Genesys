@@ -1,6 +1,7 @@
 package dev.kinesis.core.edit
 
 import dev.kinesis.core.anim.AnimVec2
+import dev.kinesis.core.anim.Easing
 import dev.kinesis.core.anim.Interpolators
 import dev.kinesis.core.anim.KeyframeOps
 import dev.kinesis.core.anim.anim
@@ -9,12 +10,15 @@ import dev.kinesis.core.model.Layer
 import dev.kinesis.core.model.Puppet
 import dev.kinesis.core.model.PuppetBone
 import dev.kinesis.core.model.PuppetKinematics
+import dev.kinesis.core.model.PuppetMorph
 import dev.kinesis.core.model.PuppetPin
 import dev.kinesis.core.model.PuppetPinKind
+import dev.kinesis.core.model.PuppetSpring
 import dev.kinesis.core.model.chainTo
 import dev.kinesis.core.model.dirDeg
 import dev.kinesis.core.model.resolveBones
 import dev.kinesis.core.model.solveTwoBoneIk
+import dev.kinesis.core.model.springAngle
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.min
@@ -44,7 +48,9 @@ object PuppetOps {
 
     fun removePin(layer: Layer, pinId: String): Layer {
         val p = layer.puppet ?: return layer
-        return layer.copy(puppet = p.copy(pins = p.pins.filter { it.id != pinId }))
+        // A pose capturada num morph não guarda pin que não existe mais.
+        val morphs = p.morphs.map { m -> m.copy(pinOffsets = m.pinOffsets - pinId) }
+        return layer.copy(puppet = p.copy(pins = p.pins.filter { it.id != pinId }, morphs = morphs))
     }
 
     fun updatePin(layer: Layer, pinId: String, f: (PuppetPin) -> PuppetPin): Layer {
@@ -62,6 +68,28 @@ object PuppetOps {
 
     fun clearPinKeyframes(layer: Layer, pinId: String, t: Double): Layer =
         updatePin(layer, pinId) { it.copy(offset = KeyframeOps.clear(it.offset, t, Interpolators.vec2)) }
+
+    // ------------------------------------------------------------------ pin keyframes (V9: visible + editable)
+
+    /** Removes keyframe [index] of the pin's displacement. Removing the last one makes it static with the sampled value at [t]. */
+    fun removePinKeyframe(layer: Layer, pinId: String, index: Int, t: Double): Layer =
+        updatePin(layer, pinId) { it.copy(offset = KeyframeOps.removeAt(it.offset, index, t, Interpolators.vec2)) }
+
+    /** Duplicates keyframe [index] of the pin's displacement at time [t] (same value and easing). A keyframe already at [t] is replaced. */
+    fun duplicatePinKeyframe(layer: Layer, pinId: String, index: Int, t: Double): Layer {
+        val p = layer.puppet ?: return layer
+        val pin = p.pins.firstOrNull { it.id == pinId } ?: return layer
+        val kf = pin.offset.keyframes.getOrNull(index) ?: return layer
+        return updatePin(layer, pinId) { it.copy(offset = KeyframeOps.upsert(it.offset, t, kf.value, kf.easing)) }
+    }
+
+    /** Moves keyframe [index] of the pin's displacement to [newTime]; a keyframe already there is replaced. */
+    fun movePinKeyframe(layer: Layer, pinId: String, index: Int, newTime: Double): Layer =
+        updatePin(layer, pinId) { it.copy(offset = KeyframeOps.move(it.offset, index, newTime)) }
+
+    /** Sets the easing of the segment starting at keyframe [index] of the pin's displacement. */
+    fun setPinEasing(layer: Layer, pinId: String, index: Int, easing: Easing): Layer =
+        updatePin(layer, pinId) { it.copy(offset = KeyframeOps.setEasing(it.offset, index, easing)) }
 
     /** Muda o tamanho da grade, mantendo os deslocamentos dos pontos que continuam existindo. */
     fun setGridSize(layer: Layer, cols: Int, rows: Int): Layer {
@@ -90,7 +118,17 @@ object PuppetOps {
             }
             keptWeights[boneId] = remapped
         }
-        return layer.copy(puppet = p.copy(cols = nc, rows = nr, grid = kept, weights = keptWeights))
+        // Os morphs capturados seguem a mesma reamostragem (a pose continua no lugar certo).
+        val keptMorphs = p.morphs.map { m ->
+            val remapped = ArrayList<Vec2>((nc + 1) * (nr + 1))
+            for (r in 0..nr) for (c in 0..nc) {
+                val oc = if (oldCols == 0) 0 else min((c * oldCols + nc / 2) / nc, oldCols)
+                val orow = if (oldRows == 0) 0 else min((r * oldRows + nr / 2) / nr, oldRows)
+                remapped += m.gridOffsets.getOrNull(orow * (oldCols + 1) + oc) ?: Vec2.ZERO
+            }
+            m.copy(gridOffsets = remapped)
+        }
+        return layer.copy(puppet = p.copy(cols = nc, rows = nr, grid = kept, weights = keptWeights, morphs = keptMorphs))
     }
 
     /** Deslocamento de um ponto de controle da grade no tempo [t] (índice em ordem das linhas). */
@@ -119,6 +157,19 @@ object PuppetOps {
     fun resetGrid(layer: Layer): Layer {
         val p = layer.puppet ?: return layer
         return layer.copy(puppet = p.copy(grid = emptyList()))
+    }
+
+    /**
+     * Replaces the whole [AnimVec2] of grid point [index] (the lens the GraphEditor writes
+     * through, V9): the grid list is materialized to the full size, keeping the other points'
+     * animatables; points never touched stay static at zero (that is what [Puppet.gridOffsets]
+     * returns for a missing entry, at any time).
+     */
+    fun updateGridAnim(layer: Layer, index: Int, anim: AnimVec2): Layer {
+        val p = layer.puppet ?: return layer
+        if (index !in 0 until p.pointCount) return layer
+        val full = List(p.pointCount) { i -> if (i == index) anim else p.grid.getOrNull(i) ?: anim(Vec2.ZERO) }
+        return layer.copy(puppet = p.copy(grid = full))
     }
 
     // ------------------------------------------------------------------ ossos (V8, Puppet Pro parte 2)
@@ -302,6 +353,126 @@ object PuppetOps {
         }
         return layer.copy(puppet = p.copy(weights = next.mapValues { entry -> entry.value.toList() }))
     }
+
+    // ------------------------------------------------------------------ morph targets (V9, Puppet Pro parte 3)
+
+    fun updateMorph(layer: Layer, morphId: String, f: (PuppetMorph) -> PuppetMorph): Layer {
+        val p = layer.puppet ?: return layer
+        return layer.copy(puppet = p.copy(morphs = p.morphs.map { if (it.id == morphId) f(it) else it }))
+    }
+
+    private fun newMorphId(p: Puppet): String {
+        var n = p.morphs.size + 1
+        while (p.morphs.any { it.id == "morph$n" }) n++
+        return "morph$n"
+    }
+
+    /**
+     * Captura a deformação atual (grade + pins no tempo [t]) como um morph novo. O peso nasce
+     * em 0: a pose capturada já está nos pins/na grade, e ligar o morph com peso 1 sem zerar
+     * a base somaria a deformação em dobro. O fluxo é capturar, zerar a base (ou animar os
+     * pins de volta) e dirigir a pose pelo peso do morph — ou capturar várias poses e misturar
+     * os pesos. Pins de rigidez não entram (o offset deles é sempre zero).
+     */
+    fun captureMorph(layer: Layer, t: Double): Layer {
+        val p = layer.puppet ?: return layer
+        val grid = p.gridOffsets(t)
+        val pinOffsets = LinkedHashMap<String, Vec2>()
+        for (pin in p.pins) {
+            if (pin.isStiffness) continue
+            val o = pin.offset.at(t)
+            if (o.x != 0f || o.y != 0f) pinOffsets[pin.id] = o
+        }
+        val id = newMorphId(p)
+        val morph = PuppetMorph(
+            id = id,
+            name = "Morph ${p.morphs.size + 1}",
+            gridOffsets = grid,
+            pinOffsets = pinOffsets,
+            weight = anim(0f),
+        )
+        return layer.copy(puppet = p.copy(morphs = p.morphs + morph))
+    }
+
+    fun removeMorph(layer: Layer, morphId: String): Layer {
+        val p = layer.puppet ?: return layer
+        return layer.copy(puppet = p.copy(morphs = p.morphs.filter { it.id != morphId }))
+    }
+
+    fun renameMorph(layer: Layer, morphId: String, name: String): Layer =
+        updateMorph(layer, morphId) { it.copy(name = name) }
+
+    /** Peso do morph no tempo [t] (0..1): cria/atualiza o keyframe quando já há animação. */
+    fun setMorphWeight(layer: Layer, morphId: String, t: Double, weight: Float): Layer =
+        updateMorph(layer, morphId) { it.copy(weight = KeyframeOps.setValue(it.weight, t, weight.coerceIn(0f, 1f))) }
+
+    /** Liga/desliga o keyframe do peso do morph no tempo [t]. */
+    fun toggleMorphKeyframe(layer: Layer, morphId: String, t: Double): Layer =
+        updateMorph(layer, morphId) { it.copy(weight = KeyframeOps.toggle(it.weight, t, Interpolators.float)) }
+
+    fun clearMorphKeyframes(layer: Layer, morphId: String, t: Double): Layer =
+        updateMorph(layer, morphId) { it.copy(weight = KeyframeOps.clear(it.weight, t, Interpolators.float)) }
+
+    // ------------------------------------------------------------------ spring bones (V9, Puppet Pro parte 3)
+
+    /** Liga (com os parâmetros padrão) ou desliga a mola do osso. */
+    fun setSpring(layer: Layer, boneId: String, spring: PuppetSpring?): Layer =
+        updateBone(layer, boneId) { it.copy(spring = spring) }
+
+    fun setSpringStiffness(layer: Layer, boneId: String, stiffness: Float): Layer =
+        updateBone(layer, boneId) { bone ->
+            val s = bone.spring ?: return@updateBone bone
+            bone.copy(spring = s.copy(stiffness = stiffness.coerceIn(PuppetSpring.MIN_STIFFNESS, PuppetSpring.MAX_STIFFNESS)))
+        }
+
+    fun setSpringDamping(layer: Layer, boneId: String, damping: Float): Layer =
+        updateBone(layer, boneId) { bone ->
+            val s = bone.spring ?: return@updateBone bone
+            bone.copy(spring = s.copy(damping = damping.coerceIn(PuppetSpring.MIN_DAMPING, PuppetSpring.MAX_DAMPING)))
+        }
+
+    /**
+     * Converte a simulação da mola em keyframes (bake): amostra o ângulo simulado a cada quadro
+     * de [from] a [to] (a [fps] quadros por segundo), grava os valores no ângulo do osso com
+     * easing linear entre eles, e DESLIGA a mola — depois do bake, os keyframes são a verdade
+     * e o ângulo pode ser ajustado à mão, sem a simulação por cima. Sem mola no osso, não faz nada.
+     */
+    fun bakeSpring(layer: Layer, boneId: String, from: Double, to: Double, fps: Double): Layer {
+        val p = layer.puppet ?: return layer
+        val bone = p.boneById(boneId) ?: return layer
+        if (bone.spring == null) return layer
+        if (to < from) return layer
+        val step = if (fps > 0.0) 1.0 / fps else 1.0 / 30.0
+        var angle = bone.angle
+        var t = from
+        while (t < to) {
+            angle = KeyframeOps.upsert(angle, t, p.springAngle(bone, t), Easing.LINEAR)
+            t += step
+        }
+        angle = KeyframeOps.upsert(angle, to, p.springAngle(bone, to), Easing.LINEAR)
+        return updateBone(layer, boneId) { it.copy(angle = angle, spring = null) }
+    }
+
+    // ------------------------------------------------------------------ overlap control (V9, Puppet Pro parte 3)
+
+    /** Prioridade de sobreposição do pin (maior = domina a mistura onde os pins se sobrepõem). */
+    fun setPinPriority(layer: Layer, pinId: String, priority: Int): Layer =
+        updatePin(layer, pinId) { it.copy(priority = priority.coerceIn(MIN_PRIORITY, MAX_PRIORITY)) }
+
+    /** Sobe (+1) ou desce (−1) a prioridade do pin na ordem de sobreposição. */
+    fun movePinPriority(layer: Layer, pinId: String, delta: Int): Layer {
+        val p = layer.puppet ?: return layer
+        val pin = p.pins.firstOrNull { it.id == pinId } ?: return layer
+        return setPinPriority(layer, pinId, pin.priority + delta)
+    }
+
+    /** Deslocamento de profundidade do pin em pixels (reservado para camadas 3D). */
+    fun setPinDepth(layer: Layer, pinId: String, depth: Float): Layer =
+        updatePin(layer, pinId) { it.copy(depth = depth.coerceIn(-2000f, 2000f)) }
+
+    /** Prioridade mínima/máxima: 2^5 = 32× o peso é o teto da dominância. */
+    const val MIN_PRIORITY = -5
+    const val MAX_PRIORITY = 5
 
     /** Distância máxima (px locais) da base de um osso novo à ponta de outro para virar filho. */
     const val PARENT_SNAP_PX = 80f

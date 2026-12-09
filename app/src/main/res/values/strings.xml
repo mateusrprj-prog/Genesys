@@ -111,6 +111,9 @@
     <string name="import_font">Import font</string>
     <string name="import_invalid">This project is not valid:\n%1$s</string>
     <string name="import_project">Import .knsproj</string>
+    <string name="import_psd">Import PSD</string>
+    <string name="psd_imported">PSD imported: %1$d layers in %2$d groups</string>
+    <string name="psd_import_failed">Could not import PSD: %1$s</string>
     <string name="include_audio">Include audio</string>
     <string name="invert">Invert</string>
     <string name="italic">Italic</string>
@@ -826,6 +829,16 @@
     <string name="puppet_keyframe">Keyframe here</string>
     <string name="puppet_keyframe_remove">Remove keyframe here</string>
     <string name="puppet_animated">Animated at the playhead</string>
+    <!-- Pin keyframes visible + easing (V9) -->
+    <string name="puppet_pin_offset">Pin offset</string>
+    <string name="puppet_grid_offset">Grid point offset</string>
+    <string name="puppet_keyframes">Keyframes</string>
+    <string name="puppet_keyframe_none">No keyframes yet — drag the pin or tap the ◆ button to add one.</string>
+    <string name="puppet_keyframe_curve">Edit curve</string>
+    <string name="puppet_keyframe_duplicate">Duplicate keyframe at playhead</string>
+    <string name="puppet_keyframe_delete">Delete keyframe</string>
+    <string name="puppet_keyframe_move_here">Move selected keyframe to playhead</string>
+    <string name="puppet_easing_bezier">Bézier</string>
     <!-- Puppet bones / IK / weight paint (V8) -->
     <string name="puppet_mode_bones">Bones</string>
     <string name="puppet_mode_weights">Weights</string>
@@ -844,4 +857,23 @@
     <string name="puppet_brush_strength">Brush strength</string>
     <string name="puppet_weights_hint">Drag on the preview to paint how much the selected bone moves each grid point (blue = none, red = full).</string>
     <string name="puppet_weights_auto_hint">Nothing painted yet: every point follows its nearest bone. Painting a bone switches that point to the painted weights.</string>
+    <string name="puppet_mode_morphs">Morphs</string>
+    <string name="puppet_morph">Morph %1$d</string>
+    <string name="puppet_morphs_hint">Morph targets are named poses of the current deformation: capture one, then drive it with its weight. Blend several morphs to build expressions.</string>
+    <string name="puppet_no_morph">No morphs yet — deform the layer, then capture the pose.</string>
+    <string name="puppet_morph_capture">Capture current pose as morph</string>
+    <string name="puppet_morph_name">Morph name</string>
+    <string name="puppet_morph_weight">Morph weight</string>
+    <string name="puppet_morph_weight_hint">Weight 0 = pose off, 1 = full pose. The captured pose is already in the pins/grid, so raise the weight only after clearing the base pose — otherwise the deformation doubles.</string>
+    <string name="puppet_remove_morph">Remove morph</string>
+    <string name="puppet_spring">Spring bone</string>
+    <string name="puppet_spring_stiffness">Stiffness</string>
+    <string name="puppet_spring_damping">Damping</string>
+    <string name="puppet_spring_bake">Convert spring to keyframes</string>
+    <string name="puppet_spring_bake_hint">Samples the spring over the whole layer and writes one keyframe per frame, then turns the spring off so you can edit the motion by hand.</string>
+    <string name="puppet_overlap">Overlap priority</string>
+    <string name="puppet_depth">Depth (Z)</string>
+    <string name="puppet_overlap_up">Move overlap up</string>
+    <string name="puppet_overlap_down">Move overlap down</string>
+    <string name="puppet_overlap_hint">Where pins overlap, the higher-priority pin wins the blend. Depth (Z) is stored for 3D layers; the 2D mesh is a single draw and does not use it.</string>
 </resources>
