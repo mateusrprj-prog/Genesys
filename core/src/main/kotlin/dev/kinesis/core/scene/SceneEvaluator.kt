@@ -124,7 +124,7 @@ object SceneEvaluator {
         }
         return when {
             layer.type == LayerType.NULL -> evaluateNull(layer, siblings, containerTime, containerMatrix, camera, comp, view2D)
-            layer.type.isRendered3D -> evaluate3D(layer, siblings, containerTime, containerMatrix, camera, transition, ::effects)
+            layer.type.isRendered3D -> evaluate3D(layer, siblings, containerTime, containerMatrix, camera, comp, transition, ::effects)
             layer.type == LayerType.GROUP -> {
                 // A group under a 3D parent is projected through the camera like a 2D layer; its children
                 // then live in that projected space, so they must not get the camera's 2D effect again.
@@ -190,6 +190,7 @@ object SceneEvaluator {
         containerTime: Double,
         containerMatrix: Affine2D,
         camera: CameraState,
+        comp: Composition,
         transition: TransitionState,
         effects: (Affine2D) -> List<ResolvedEffect>,
     ): RenderNode? {
